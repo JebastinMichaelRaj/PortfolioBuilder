@@ -1,0 +1,56 @@
+version: '3.9'
+
+services:
+
+  # ── ASP.NET Core Application ──
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: portfolio-builder-web
+    ports:
+      - "8080:8080"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ConnectionStrings__DefaultConnection=Server=db,1433;Database=PortfolioBuilderDB;User Id=sa;Password=PB@Dev2024!;TrustServerCertificate=True;
+      - AppSettings__EncryptionKey=PB@2024#SecureKey!!PortfolioApp!!
+      - AppSettings__EncryptionIV=PB@IV#2024!!Encry
+      - AppSettings__SessionTimeout=480
+    volumes:
+      - uploads:/app/wwwroot/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - pb-network
+
+  # ── SQL Server 2022 ──
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: portfolio-builder-db
+    ports:
+      - "1433:1433"
+    environment:
+      - ACCEPT_EULA=Y
+      - SA_PASSWORD=PB@Dev2024!
+      - MSSQL_PID=Developer
+    volumes:
+      - sqldata:/var/opt/mssql
+      - ./Database:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'PB@Dev2024!' -Q 'SELECT 1' -No || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    networks:
+      - pb-network
+
+volumes:
+  sqldata:
+  uploads:
+
+networks:
+  pb-network:
+    driver: bridge

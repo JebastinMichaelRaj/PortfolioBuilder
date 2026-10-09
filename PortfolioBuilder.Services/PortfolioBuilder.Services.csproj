@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Dapper"                    Version="2.1.35" />
+    <PackageReference Include="Microsoft.Data.SqlClient"  Version="5.2.1" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PortfolioBuilder.Core\PortfolioBuilder.Core.csproj" />
+    <ProjectReference Include="..\PortfolioBuilder.Infrastructure\PortfolioBuilder.Infrastructure.csproj" />
+    <ProjectReference Include="..\PortfolioBuilder.Security\PortfolioBuilder.Security.csproj" />
+  </ItemGroup>
+</Project>

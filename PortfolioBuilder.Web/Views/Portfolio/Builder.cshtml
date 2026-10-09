@@ -1,0 +1,761 @@
+@model PortfolioBuilder.Core.Models.PortfolioModel
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Portfolio Builder";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var portfolioId = Model?.PortfolioId ?? 0;
+    var userId      = Context.Session.GetInt32("UserId") ?? 0;
+
+    // Serialize existing data to JSON once — used by edit buttons via JS, NOT inline onclick
+    var skillsJson  = JsonSerializer.Serialize(Model?.Skills        ?? new List<PortfolioBuilder.Core.Models.SkillModel>());
+    var expsJson    = JsonSerializer.Serialize(Model?.Experiences   ?? new List<PortfolioBuilder.Core.Models.ExperienceModel>());
+    var edusJson    = JsonSerializer.Serialize(Model?.Educations    ?? new List<PortfolioBuilder.Core.Models.EducationModel>());
+    var projsJson   = JsonSerializer.Serialize(Model?.Projects      ?? new List<PortfolioBuilder.Core.Models.ProjectModel>());
+    var certsJson   = JsonSerializer.Serialize(Model?.Certifications?? new List<PortfolioBuilder.Core.Models.CertificationModel>());
+    var svcsJson    = JsonSerializer.Serialize(Model?.Services      ?? new List<PortfolioBuilder.Core.Models.ServiceModel>());
+    var testsJson   = JsonSerializer.Serialize(Model?.Testimonials  ?? new List<PortfolioBuilder.Core.Models.TestimonialModel>());
+}
+
+@section Styles {
+<style>
+  .builder-tabs .nav-link{color:var(--pb-muted);border:none;border-bottom:2px solid transparent;background:none;padding:.5rem .85rem;font-size:.8rem;font-weight:600;transition:all .2s;white-space:nowrap;}
+  .builder-tabs .nav-link.active{color:var(--pb-primary);border-bottom-color:var(--pb-primary);}
+  .item-card{background:rgba(255,255,255,.03);border:1px solid var(--pb-border);border-radius:10px;padding:.85rem 1.15rem;margin-bottom:.55rem;display:flex;align-items:center;justify-content:space-between;transition:background .2s,border-color .2s;}
+  .item-card:hover{background:rgba(124,58,237,.06);border-color:rgba(124,58,237,.2);}
+  .item-info strong{font-size:.875rem;display:block;margin-bottom:.12rem;}
+  .item-info span{font-size:.74rem;color:var(--pb-muted);}
+  .mini-bar{width:80px;height:5px;background:rgba(255,255,255,.08);border-radius:99px;overflow:hidden;}
+  .mini-fill{height:100%;background:var(--pb-primary);border-radius:99px;}
+  .empty-state{text-align:center;padding:2.25rem 1rem;color:var(--pb-muted);}
+  .empty-state i{font-size:2rem;display:block;margin-bottom:.5rem;opacity:.35;}
+  .empty-state p{font-size:.83rem;}
+  .sec-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;}
+  .sec-hdr h5{font-size:.9rem;font-weight:700;margin:0;display:flex;align-items:center;gap:.45rem;}
+  .sec-hdr h5 i{color:var(--pb-primary);}
+  .progress-steps{display:flex;gap:.4rem;margin-bottom:1.4rem;overflow-x:auto;padding-bottom:.2rem;flex-wrap:nowrap;}
+  .step-pill{padding:.28rem .8rem;border-radius:99px;font-size:.7rem;font-weight:600;white-space:nowrap;cursor:pointer;transition:all .2s;background:rgba(255,255,255,.04);color:var(--pb-muted);border:1px solid var(--pb-border);flex-shrink:0;}
+  .step-pill.done{background:rgba(16,185,129,.1);color:#10b981;border-color:rgba(16,185,129,.2);}
+  .step-pill.active{background:rgba(124,58,237,.15);color:var(--pb-primary);border-color:rgba(124,58,237,.35);}
+  .publish-banner{background:linear-gradient(135deg,rgba(16,185,129,.1),rgba(6,182,212,.06));border:1px solid rgba(16,185,129,.22);border-radius:12px;padding:1rem 1.4rem;display:flex;align-items:center;justify-content:space-between;margin-bottom:1.4rem;flex-wrap:wrap;gap:.6rem;}
+  .color-swatch{width:28px;height:28px;border-radius:6px;cursor:pointer;border:2px solid transparent;transition:all .2s;}
+  .color-swatch:hover,.color-swatch.selected{border-color:#fff;transform:scale(1.18);}
+  .theme-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:.4rem;max-width:300px;}
+  .upload-label{border:2px dashed var(--pb-border);border-radius:9px;padding:.65rem 1.1rem;cursor:pointer;transition:all .2s;display:inline-flex;align-items:center;gap:.5rem;font-size:.8rem;color:var(--pb-muted);}
+  .upload-label:hover{border-color:var(--pb-primary);color:var(--pb-primary);}
+  .star-rating i{font-size:1.15rem;cursor:pointer;color:rgba(255,255,255,.15);transition:color .15s;}
+  .star-rating i.on{color:#f59e0b;}
+</style>
+}
+
+@* ── Hidden JSON data store — edit buttons read from here, no C# in onclick ── *@
+<script id="pb-data" type="application/json">
+{
+  "skills":         @Html.Raw(skillsJson),
+  "experiences":    @Html.Raw(expsJson),
+  "educations":     @Html.Raw(edusJson),
+  "projects":       @Html.Raw(projsJson),
+  "certifications": @Html.Raw(certsJson),
+  "services":       @Html.Raw(svcsJson),
+  "testimonials":   @Html.Raw(testsJson)
+}
+</script>
+
+@if (Model?.IsPublished == true)
+{
+  <div class="publish-banner">
+    <div>
+      <strong style="color:#10b981"><i class="bi bi-check-circle-fill me-2"></i>Portfolio is live!</strong>
+      <span class="ms-2" style="color:var(--pb-muted);font-size:.82rem">/portfolio/@Model.SlugUrl</span>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="/portfolio/@Model.SlugUrl" target="_blank" class="btn-pb-outline" style="font-size:.79rem"><i class="bi bi-box-arrow-up-right me-1"></i>View Live</a>
+      <button onclick="dlPortfolio(@portfolioId)" class="btn-pb-primary" style="font-size:.79rem"><i class="bi bi-download me-1"></i>Download ZIP</button>
+    </div>
+  </div>
+}
+
+<div class="progress-steps">
+  <span class="step-pill @(Model?.FullName!=null?"done":"active")" onclick="showTab('basic')">@(Model?.FullName!=null?"✓ ":"")Basic Info</span>
+  <span class="step-pill @(Model?.Skills?.Count>0?"done":"")" onclick="showTab('skills')">@(Model?.Skills?.Count>0?"✓ ":"")Skills</span>
+  <span class="step-pill @(Model?.Experiences?.Count>0?"done":"")" onclick="showTab('experience')">@(Model?.Experiences?.Count>0?"✓ ":"")Experience</span>
+  <span class="step-pill @(Model?.Educations?.Count>0?"done":"")" onclick="showTab('education')">@(Model?.Educations?.Count>0?"✓ ":"")Education</span>
+  <span class="step-pill @(Model?.Projects?.Count>0?"done":"")" onclick="showTab('projects')">@(Model?.Projects?.Count>0?"✓ ":"")Projects</span>
+  <span class="step-pill @(Model?.Certifications?.Count>0?"done":"")" onclick="showTab('certs')">@(Model?.Certifications?.Count>0?"✓ ":"")Certifications</span>
+  <span class="step-pill @(Model?.Services?.Count>0?"done":"")" onclick="showTab('services')">@(Model?.Services?.Count>0?"✓ ":"")Services</span>
+  <span class="step-pill @(Model?.Testimonials?.Count>0?"done":"")" onclick="showTab('testimonials')">@(Model?.Testimonials?.Count>0?"✓ ":"")Testimonials</span>
+  <span class="step-pill" onclick="showTab('theme')">🎨 Theme</span>
+  <span class="step-pill" onclick="showTab('publish')">🚀 Publish</span>
+</div>
+
+<div class="pb-card">
+  <div style="overflow-x:auto;margin-bottom:.9rem">
+    <ul class="nav builder-tabs border-bottom" style="border-color:var(--pb-border)!important;flex-wrap:nowrap" id="builderTabs">
+      <li class="nav-item"><button class="nav-link active" data-tab="basic"><i class="bi bi-person me-1"></i>Basic</button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="skills"><i class="bi bi-bar-chart me-1"></i>Skills</button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="experience"><i class="bi bi-briefcase me-1"></i>Experience</button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="education"><i class="bi bi-mortarboard me-1"></i>Education</button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="projects"><i class="bi bi-code-square me-1"></i>Projects</button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="certs"><i class="bi bi-award me-1"></i>Certs</button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="services"><i class="bi bi-gear me-1"></i>Services</button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="testimonials"><i class="bi bi-chat-quote me-1"></i>Testimonials</button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="theme"><i class="bi bi-palette me-1"></i>Theme</button></li>
+      <li class="nav-item"><button class="nav-link" data-tab="publish"><i class="bi bi-rocket me-1"></i>Publish</button></li>
+    </ul>
+  </div>
+
+  @* ═══ BASIC INFO ═══ *@
+  <div class="tab-pane" id="tab-basic">
+    <input type="hidden" id="portfolioId" value="@portfolioId">
+    <input type="hidden" id="userId" value="@userId">
+    <input type="hidden" id="profileImagePath" value="@Model?.ProfileImagePath">
+    <div class="row g-3">
+      <div class="col-md-6"><label class="pb-label">Full Name *</label><input type="text" class="pb-form-control" id="fullName" value="@Model?.FullName" placeholder="Alex Johnson"></div>
+      <div class="col-md-6"><label class="pb-label">Professional Title</label><input type="text" class="pb-form-control" id="title" value="@Model?.Title" placeholder="Full Stack Developer"></div>
+      <div class="col-12"><label class="pb-label">Tagline</label><input type="text" class="pb-form-control" id="tagLine" value="@Model?.TagLine" placeholder="I build things for the web."></div>
+      <div class="col-md-6"><label class="pb-label">Email</label><input type="email" class="pb-form-control" id="pbEmail" value="@Model?.Email"></div>
+      <div class="col-md-6"><label class="pb-label">Phone</label><input type="text" class="pb-form-control" id="phone" value="@Model?.Phone" placeholder="+91 98765 43210"></div>
+      <div class="col-md-6"><label class="pb-label">Location</label><input type="text" class="pb-form-control" id="location" value="@Model?.Location" placeholder="Chennai, Tamil Nadu"></div>
+      <div class="col-md-6"><label class="pb-label">Website</label><input type="url" class="pb-form-control" id="website" value="@Model?.Website"></div>
+      <div class="col-md-4"><label class="pb-label"><i class="bi bi-linkedin me-1" style="color:#0a66c2"></i>LinkedIn</label><input type="url" class="pb-form-control" id="linkedInUrl" value="@Model?.LinkedInUrl"></div>
+      <div class="col-md-4"><label class="pb-label"><i class="bi bi-github me-1"></i>GitHub</label><input type="url" class="pb-form-control" id="gitHubUrl" value="@Model?.GitHubUrl"></div>
+      <div class="col-md-4"><label class="pb-label"><i class="bi bi-twitter-x me-1"></i>Twitter/X</label><input type="url" class="pb-form-control" id="twitterUrl" value="@Model?.TwitterUrl"></div>
+      <div class="col-12"><label class="pb-label">About Me</label><textarea class="pb-form-control" id="aboutMe" rows="5" placeholder="Write 3-5 compelling sentences about yourself…">@Model?.AboutMe</textarea></div>
+      <div class="col-12">
+        <label class="pb-label">Profile Photo</label>
+        <div class="d-flex align-items-center gap-3 flex-wrap">
+          <div id="profilePreviewWrap">
+            @if (!string.IsNullOrEmpty(Model?.ProfileImagePath))
+            { <img id="profileImg" src="@Model.ProfileImagePath" style="width:72px;height:72px;border-radius:50%;object-fit:cover;border:3px solid var(--pb-primary)"> }
+            else
+            { <div id="profileImg" style="width:72px;height:72px;border-radius:50%;background:rgba(124,58,237,.2);display:flex;align-items:center;justify-content:center;font-size:1.8rem;color:var(--pb-primary)"><i class="bi bi-person"></i></div> }
+          </div>
+          <label class="upload-label" for="profilePhoto"><i class="bi bi-cloud-upload"></i> Upload Photo (JPG/PNG/WebP, max 5MB)</label>
+          <input type="file" id="profilePhoto" accept=".jpg,.jpeg,.png,.webp" style="display:none" onchange="previewImg(this)">
+        </div>
+      </div>
+      <div class="col-12 d-flex gap-2 pt-1">
+        <button class="btn-pb-primary" onclick="saveBasicInfo()"><i class="bi bi-save2 me-1"></i>Save Basic Info</button>
+        <button class="btn-pb-outline" onclick="showTab('skills')">Next: Skills <i class="bi bi-arrow-right ms-1"></i></button>
+      </div>
+    </div>
+  </div>
+
+  @* ═══ SKILLS ═══ *@
+  <div class="tab-pane d-none" id="tab-skills">
+    <div class="sec-hdr"><h5><i class="bi bi-bar-chart-fill"></i>Skills</h5><button class="btn-pb-primary" onclick="openSkillModal(0)"><i class="bi bi-plus-lg me-1"></i>Add Skill</button></div>
+    <div id="skillsList">
+      @if (Model?.Skills?.Count > 0) {
+        foreach (var s in Model.Skills.OrderBy(x => x.SortOrder)) {
+          <div class="item-card" id="skill-row-@s.SkillId">
+            <div class="item-info"><strong>@s.SkillName</strong><span>@(s.Category ?? "General")</span></div>
+            <div class="d-flex align-items-center gap-2">
+              <div class="mini-bar"><div class="mini-fill" style="width:@s.Percentage%"></div></div>
+              <span style="font-size:.76rem;font-weight:700;color:var(--pb-primary);width:30px">@s.Percentage%</span>
+              <button class="btn-sm-icon success" data-edit-skill="@s.SkillId" title="Edit"><i class="bi bi-pencil"></i></button>
+              <button class="btn-sm-icon danger" onclick="del('Skill',@s.SkillId,'skill-row-@s.SkillId')" title="Delete"><i class="bi bi-trash"></i></button>
+            </div>
+          </div>
+        }
+      } else { <div class="empty-state"><i class="bi bi-bar-chart"></i><p>No skills yet. Click "Add Skill" to get started.</p></div> }
+    </div>
+  </div>
+
+  @* ═══ EXPERIENCE ═══ *@
+  <div class="tab-pane d-none" id="tab-experience">
+    <div class="sec-hdr"><h5><i class="bi bi-briefcase-fill"></i>Work Experience</h5><button class="btn-pb-primary" onclick="openExpModal(0)"><i class="bi bi-plus-lg me-1"></i>Add Experience</button></div>
+    <div id="expList">
+      @if (Model?.Experiences?.Count > 0) {
+        foreach (var e in Model.Experiences) {
+          <div class="item-card" id="exp-row-@e.ExperienceId">
+            <div class="item-info">
+              <strong>@e.Position</strong>
+              <span>@e.Company &bull; @e.Location &bull; @e.StartDate.ToString("MMM yyyy") – @(e.IsCurrentJob ? "Present" : e.EndDate?.ToString("MMM yyyy"))</span>
+            </div>
+            <div class="d-flex gap-1">
+              <button class="btn-sm-icon success" data-edit-exp="@e.ExperienceId" title="Edit"><i class="bi bi-pencil"></i></button>
+              <button class="btn-sm-icon danger" onclick="del('Experience',@e.ExperienceId,'exp-row-@e.ExperienceId')" title="Delete"><i class="bi bi-trash"></i></button>
+            </div>
+          </div>
+        }
+      } else { <div class="empty-state"><i class="bi bi-briefcase"></i><p>No experience records yet.</p></div> }
+    </div>
+  </div>
+
+  @* ═══ EDUCATION ═══ *@
+  <div class="tab-pane d-none" id="tab-education">
+    <div class="sec-hdr"><h5><i class="bi bi-mortarboard-fill"></i>Education</h5><button class="btn-pb-primary" onclick="openEduModal(0)"><i class="bi bi-plus-lg me-1"></i>Add Education</button></div>
+    <div id="eduList">
+      @if (Model?.Educations?.Count > 0) {
+        foreach (var e in Model.Educations) {
+          <div class="item-card" id="edu-row-@e.EducationId">
+            <div class="item-info">
+              <strong>@e.Degree @(!string.IsNullOrEmpty(e.FieldOfStudy) ? "in " + e.FieldOfStudy : "")</strong>
+              <span>@e.Institution &bull; @e.StartDate.ToString("MMM yyyy") – @(e.IsCurrentlyStudying ? "Present" : e.EndDate?.ToString("MMM yyyy")) @(!string.IsNullOrEmpty(e.Grade) ? "| " + e.Grade : "")</span>
+            </div>
+            <div class="d-flex gap-1">
+              <button class="btn-sm-icon success" data-edit-edu="@e.EducationId" title="Edit"><i class="bi bi-pencil"></i></button>
+              <button class="btn-sm-icon danger" onclick="del('Education',@e.EducationId,'edu-row-@e.EducationId')" title="Delete"><i class="bi bi-trash"></i></button>
+            </div>
+          </div>
+        }
+      } else { <div class="empty-state"><i class="bi bi-mortarboard"></i><p>No education records yet.</p></div> }
+    </div>
+  </div>
+
+  @* ═══ PROJECTS ═══ *@
+  <div class="tab-pane d-none" id="tab-projects">
+    <div class="sec-hdr"><h5><i class="bi bi-code-square"></i>Projects</h5><button class="btn-pb-primary" onclick="openProjModal(0)"><i class="bi bi-plus-lg me-1"></i>Add Project</button></div>
+    <div id="projList">
+      @if (Model?.Projects?.Count > 0) {
+        foreach (var p in Model.Projects.OrderBy(x => x.SortOrder)) {
+          <div class="item-card" id="proj-row-@p.ProjectId">
+            <div class="item-info">
+              <strong>@p.Title @(p.IsFeatured ? "⭐" : "")</strong>
+              <span>@(p.Category ?? "Project") &bull; @(p.Technologies?.Length > 40 ? p.Technologies.Substring(0,40)+"…" : p.Technologies ?? "—")</span>
+            </div>
+            <div class="d-flex gap-1">
+              <button class="btn-sm-icon success" data-edit-proj="@p.ProjectId" title="Edit"><i class="bi bi-pencil"></i></button>
+              <button class="btn-sm-icon danger" onclick="del('Project',@p.ProjectId,'proj-row-@p.ProjectId')" title="Delete"><i class="bi bi-trash"></i></button>
+            </div>
+          </div>
+        }
+      } else { <div class="empty-state"><i class="bi bi-folder2"></i><p>No projects yet. Showcase your best work!</p></div> }
+    </div>
+  </div>
+
+  @* ═══ CERTIFICATIONS ═══ *@
+  <div class="tab-pane d-none" id="tab-certs">
+    <div class="sec-hdr"><h5><i class="bi bi-award-fill"></i>Certifications</h5><button class="btn-pb-primary" onclick="openCertModal(0)"><i class="bi bi-plus-lg me-1"></i>Add Certification</button></div>
+    <div id="certList">
+      @if (Model?.Certifications?.Count > 0) {
+        foreach (var c in Model.Certifications) {
+          <div class="item-card" id="cert-row-@c.CertificationId">
+            <div class="item-info">
+              <strong>@c.CertName</strong>
+              <span>@c.IssuingOrg &bull; @c.IssueDate.ToString("MMM yyyy") @(c.ExpiryDate.HasValue ? "– " + c.ExpiryDate.Value.ToString("MMM yyyy") : "(No Expiry)")</span>
+            </div>
+            <div class="d-flex gap-1">
+              <button class="btn-sm-icon success" data-edit-cert="@c.CertificationId" title="Edit"><i class="bi bi-pencil"></i></button>
+              <button class="btn-sm-icon danger" onclick="del('Certification',@c.CertificationId,'cert-row-@c.CertificationId')" title="Delete"><i class="bi bi-trash"></i></button>
+            </div>
+          </div>
+        }
+      } else { <div class="empty-state"><i class="bi bi-patch-check"></i><p>No certifications yet.</p></div> }
+    </div>
+  </div>
+
+  @* ═══ SERVICES ═══ *@
+  <div class="tab-pane d-none" id="tab-services">
+    <div class="sec-hdr"><h5><i class="bi bi-gear-fill"></i>Services</h5><button class="btn-pb-primary" onclick="openSvcModal(0)"><i class="bi bi-plus-lg me-1"></i>Add Service</button></div>
+    <div id="svcList">
+      @if (Model?.Services?.Count > 0) {
+        foreach (var s in Model.Services.OrderBy(x => x.SortOrder)) {
+          <div class="item-card" id="svc-row-@s.ServiceId">
+            <div class="item-info">
+              <strong><i class="@(s.Icon ?? "bi bi-gear") me-2" style="color:var(--pb-primary)"></i>@s.Title</strong>
+              <span>@(s.Description?.Length > 75 ? s.Description.Substring(0,75)+"…" : s.Description)</span>
+            </div>
+            <div class="d-flex gap-1">
+              <button class="btn-sm-icon success" data-edit-svc="@s.ServiceId" title="Edit"><i class="bi bi-pencil"></i></button>
+              <button class="btn-sm-icon danger" onclick="del('Service',@s.ServiceId,'svc-row-@s.ServiceId')" title="Delete"><i class="bi bi-trash"></i></button>
+            </div>
+          </div>
+        }
+      } else { <div class="empty-state"><i class="bi bi-gear"></i><p>No services yet.</p></div> }
+    </div>
+  </div>
+
+  @* ═══ TESTIMONIALS ═══ *@
+  <div class="tab-pane d-none" id="tab-testimonials">
+    <div class="sec-hdr"><h5><i class="bi bi-chat-quote-fill"></i>Testimonials</h5><button class="btn-pb-primary" onclick="openTestModal(0)"><i class="bi bi-plus-lg me-1"></i>Add Testimonial</button></div>
+    <div id="testList">
+      @if (Model?.Testimonials?.Count > 0) {
+        foreach (var t in Model.Testimonials) {
+          <div class="item-card" id="test-row-@t.TestimonialId">
+            <div class="item-info">
+              <strong>@t.ClientName — @t.ClientTitle @(!string.IsNullOrEmpty(t.ClientCompany) ? ", " + t.ClientCompany : "")</strong>
+              <span>@string.Concat(Enumerable.Repeat("★", t.Rating))@string.Concat(Enumerable.Repeat("☆", 5-t.Rating)) &bull; @(t.Message?.Length > 65 ? t.Message.Substring(0,65)+"…" : t.Message)</span>
+            </div>
+            <div class="d-flex gap-1">
+              <button class="btn-sm-icon success" data-edit-test="@t.TestimonialId" title="Edit"><i class="bi bi-pencil"></i></button>
+              <button class="btn-sm-icon danger" onclick="del('Testimonial',@t.TestimonialId,'test-row-@t.TestimonialId')" title="Delete"><i class="bi bi-trash"></i></button>
+            </div>
+          </div>
+        }
+      } else { <div class="empty-state"><i class="bi bi-chat-quote"></i><p>No testimonials yet.</p></div> }
+    </div>
+  </div>
+
+  @* ═══ THEME ═══ *@
+  <div class="tab-pane d-none" id="tab-theme">
+    <div class="row g-4">
+      <div class="col-md-6">
+        <label class="pb-label">Accent Color</label>
+        <div class="theme-grid mb-2">
+          @foreach (var c in new[]{"#7c3aed","#6d28d9","#2563eb","#0891b2","#059669","#d97706","#dc2626","#db2777","#4f46e5","#0f766e","#b45309","#9333ea","#e11d48","#0284c7","#16a34a","#ca8a04"})
+          { <div class="color-swatch @(Model?.ThemeColor==c?"selected":"")" style="background:@c" title="@c" onclick="selColor('@c')"></div> }
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <input type="color" id="themeColor" value="@(Model?.ThemeColor ?? "#7c3aed")" oninput="selColor(this.value)" style="width:42px;height:32px;border-radius:6px;border:1px solid var(--pb-border);background:none;padding:2px;cursor:pointer">
+          <code id="colorCode" style="font-size:.8rem;color:var(--pb-muted);background:rgba(255,255,255,.05);padding:.2rem .55rem;border-radius:5px">@(Model?.ThemeColor ?? "#7c3aed")</code>
+        </div>
+      </div>
+            <div class="col-md-3">
+                <label class="pb-label">Font</label>
+                <select class="pb-form-control" asp-for="FontFamily"
+                        asp-items="@(new SelectList(new[] {
+                                        "Poppins","Plus Jakarta Sans","Inter","Montserrat",
+                                        "Raleway","Nunito","Lato","Roboto Slab","Merriweather","DM Sans"
+                                    }))">
+                </select>
+            </div>
+
+            <div class="col-md-3">
+                <label class="pb-label">Template</label>
+                <select class="pb-form-control" asp-for="TemplateName">
+                    <option value="Modern">Modern Dark</option>
+                    <option value="Classic">Classic Light</option>
+                    <option value="Minimal">Minimal</option>
+                    <option value="Bold">Bold Creative</option>
+                </select>
+            </div>
+      <div class="col-12 d-flex gap-2">
+        <button class="btn-pb-primary" onclick="saveTheme()"><i class="bi bi-palette me-1"></i>Apply Theme</button>
+        <a href="@Url.Action("Preview","Portfolio")" target="_blank" class="btn-pb-outline"><i class="bi bi-eye me-1"></i>Preview</a>
+      </div>
+    </div>
+  </div>
+
+  @* ═══ PUBLISH ═══ *@
+  <div class="tab-pane d-none" id="tab-publish">
+    <div class="row g-3">
+      <div class="col-md-8">
+        <div class="pb-card" style="background:linear-gradient(135deg,rgba(124,58,237,.1),rgba(6,182,212,.06));border-color:rgba(124,58,237,.22)">
+          <h5 style="font-size:1rem;margin-bottom:.5rem">🚀 Share your portfolio with the world</h5>
+          <p style="color:var(--pb-muted);font-size:.83rem;margin-bottom:1.25rem;line-height:1.7">Publish for a live URL, or download the ZIP to host anywhere.</p>
+          <div class="d-flex gap-2 flex-wrap">
+            <button class="btn-pb-primary" onclick="pubPortfolio(true)"><i class="bi bi-globe me-1"></i>Publish</button>
+            @if(Model?.IsPublished==true){<button class="btn-pb-outline" onclick="pubPortfolio(false)" style="border-color:#ef4444;color:#ef4444"><i class="bi bi-eye-slash me-1"></i>Unpublish</button>}
+            <a href="@Url.Action("Preview","Portfolio")" target="_blank" class="btn-pb-outline"><i class="bi bi-eye me-1"></i>Preview</a>
+            <button class="btn-pb-outline" onclick="dlPortfolio(@portfolioId)"><i class="bi bi-download me-1"></i>Download ZIP</button>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        @if(Model?.IsPublished==true){
+          <div class="pb-card" style="background:rgba(16,185,129,.08);border-color:rgba(16,185,129,.22)">
+            <p style="color:#10b981;font-weight:700"><i class="bi bi-check-circle-fill me-2"></i>Live!</p>
+            <code style="font-size:.76rem;color:#06b6d4;word-break:break-all">/portfolio/@Model.SlugUrl</code>
+            <button class="btn-pb-outline mt-2" style="font-size:.76rem;width:100%" onclick="navigator.clipboard.writeText(location.origin+'/portfolio/@Model.SlugUrl').then(()=>Swal.fire({icon:'success',title:'Copied!',timer:1200,showConfirmButton:false}))"><i class="bi bi-clipboard me-1"></i>Copy Link</button>
+          </div>
+        } else {
+          <div class="pb-card" style="background:rgba(249,115,22,.05);border-color:rgba(249,115,22,.18);text-align:center;padding:1.75rem">
+            <i class="bi bi-eye-slash" style="font-size:1.8rem;color:#f97316;display:block;margin-bottom:.4rem"></i>
+            <p style="color:var(--pb-muted);font-size:.82rem">Not published yet.</p>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+</div>
+
+@* ════════════════════ MODALS ════════════════════ *@
+
+@* Skill *@
+<div class="modal fade pb-modal" id="skillModal" tabindex="-1">
+  <div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title" id="skillMT">Add Skill</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+      <input type="hidden" id="sId">
+      <div class="mb-3"><label class="pb-label">Skill Name *</label><input type="text" class="pb-form-control" id="sName" placeholder="e.g. React.js"></div>
+      <div class="mb-3"><label class="pb-label">Category</label><input type="text" class="pb-form-control" id="sCat" placeholder="Frontend / Backend / DevOps"></div>
+      <div class="mb-3">
+        <label class="pb-label">Proficiency: <strong id="sPctLbl" style="color:var(--pb-primary)">80</strong>%</label>
+        <input type="range" class="form-range" id="sPct" min="10" max="100" step="5" value="80" oninput="document.getElementById('sPctLbl').textContent=this.value">
+      </div>
+      <div class="mb-3"><label class="pb-label">Sort Order</label><input type="number" class="pb-form-control" id="sSort" value="0" min="0"></div>
+    </div>
+    <div class="modal-footer"><button class="btn-pb-outline" data-bs-dismiss="modal">Cancel</button><button class="btn-pb-primary" onclick="saveSkill()"><i class="bi bi-save2 me-1"></i>Save</button></div>
+  </div></div>
+</div>
+
+@* Experience *@
+<div class="modal fade pb-modal" id="expModal" tabindex="-1">
+  <div class="modal-dialog modal-lg"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title" id="expMT">Add Experience</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+      <input type="hidden" id="eId">
+      <div class="row g-3">
+        <div class="col-6"><label class="pb-label">Company *</label><input type="text" class="pb-form-control" id="eCo"></div>
+        <div class="col-6"><label class="pb-label">Position *</label><input type="text" class="pb-form-control" id="ePos"></div>
+        <div class="col-6"><label class="pb-label">Location</label><input type="text" class="pb-form-control" id="eLoc"></div>
+        <div class="col-6"><label class="pb-label">Technologies</label><input type="text" class="pb-form-control" id="eTech"></div>
+        <div class="col-4"><label class="pb-label">Start Date *</label><input type="date" class="pb-form-control" id="eSd"></div>
+        <div class="col-4"><label class="pb-label">End Date</label><input type="date" class="pb-form-control" id="eEd"></div>
+        <div class="col-4 d-flex align-items-end pb-1"><label style="display:flex;align-items:center;gap:.4rem;cursor:pointer;font-size:.83rem"><input type="checkbox" id="eCur" onchange="document.getElementById('eEd').disabled=this.checked"> Current job</label></div>
+        <div class="col-12"><label class="pb-label">Description</label><textarea class="pb-form-control" id="eDesc" rows="4"></textarea></div>
+      </div>
+    </div>
+    <div class="modal-footer"><button class="btn-pb-outline" data-bs-dismiss="modal">Cancel</button><button class="btn-pb-primary" onclick="saveExp()"><i class="bi bi-save2 me-1"></i>Save</button></div>
+  </div></div>
+</div>
+
+@* Education *@
+<div class="modal fade pb-modal" id="eduModal" tabindex="-1">
+  <div class="modal-dialog modal-lg"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title" id="eduMT">Add Education</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+      <input type="hidden" id="edId">
+      <div class="row g-3">
+        <div class="col-12"><label class="pb-label">Institution *</label><input type="text" class="pb-form-control" id="edInst"></div>
+        <div class="col-6"><label class="pb-label">Degree *</label><input type="text" class="pb-form-control" id="edDeg"></div>
+        <div class="col-6"><label class="pb-label">Field of Study</label><input type="text" class="pb-form-control" id="edField"></div>
+        <div class="col-4"><label class="pb-label">Start Date *</label><input type="date" class="pb-form-control" id="edSd"></div>
+        <div class="col-4"><label class="pb-label">End Date</label><input type="date" class="pb-form-control" id="edEd"></div>
+        <div class="col-4 d-flex align-items-end pb-1"><label style="display:flex;align-items:center;gap:.4rem;cursor:pointer;font-size:.83rem"><input type="checkbox" id="edCur"> Currently studying</label></div>
+        <div class="col-6"><label class="pb-label">Grade / CGPA</label><input type="text" class="pb-form-control" id="edGrade"></div>
+        <div class="col-12"><label class="pb-label">Details</label><textarea class="pb-form-control" id="edDesc" rows="3"></textarea></div>
+      </div>
+    </div>
+    <div class="modal-footer"><button class="btn-pb-outline" data-bs-dismiss="modal">Cancel</button><button class="btn-pb-primary" onclick="saveEdu()"><i class="bi bi-save2 me-1"></i>Save</button></div>
+  </div></div>
+</div>
+
+@* Project *@
+<div class="modal fade pb-modal" id="projModal" tabindex="-1">
+  <div class="modal-dialog modal-lg"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title" id="projMT">Add Project</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+      <input type="hidden" id="pId">
+      <div class="row g-3">
+        <div class="col-8"><label class="pb-label">Title *</label><input type="text" class="pb-form-control" id="pTitle"></div>
+        <div class="col-4"><label class="pb-label">Category</label><input type="text" class="pb-form-control" id="pCat"></div>
+        <div class="col-12"><label class="pb-label">Description *</label><textarea class="pb-form-control" id="pDesc" rows="3"></textarea></div>
+        <div class="col-12"><label class="pb-label">Tech Stack</label><input type="text" class="pb-form-control" id="pTech"></div>
+        <div class="col-6"><label class="pb-label">Live URL</label><input type="url" class="pb-form-control" id="pLive"></div>
+        <div class="col-6"><label class="pb-label">GitHub URL</label><input type="url" class="pb-form-control" id="pGit"></div>
+        <div class="col-4"><label class="pb-label">Sort Order</label><input type="number" class="pb-form-control" id="pSort" value="0" min="0"></div>
+        <div class="col-8 d-flex align-items-end pb-1"><label style="display:flex;align-items:center;gap:.4rem;cursor:pointer;font-size:.83rem"><input type="checkbox" id="pFeat"> ⭐ Feature this project</label></div>
+      </div>
+    </div>
+    <div class="modal-footer"><button class="btn-pb-outline" data-bs-dismiss="modal">Cancel</button><button class="btn-pb-primary" onclick="saveProj()"><i class="bi bi-save2 me-1"></i>Save</button></div>
+  </div></div>
+</div>
+
+@* Certification *@
+<div class="modal fade pb-modal" id="certModal" tabindex="-1">
+  <div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title" id="certMT">Add Certification</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+      <input type="hidden" id="cId">
+      <div class="mb-3"><label class="pb-label">Certification Name *</label><input type="text" class="pb-form-control" id="cName"></div>
+      <div class="mb-3"><label class="pb-label">Issuing Organization *</label><input type="text" class="pb-form-control" id="cOrg"></div>
+      <div class="row g-3 mb-3">
+        <div class="col-6"><label class="pb-label">Issue Date *</label><input type="date" class="pb-form-control" id="cIssue"></div>
+        <div class="col-6"><label class="pb-label">Expiry Date</label><input type="date" class="pb-form-control" id="cExp"></div>
+      </div>
+      <div class="mb-3"><label class="pb-label">Credential ID</label><input type="text" class="pb-form-control" id="cCred"></div>
+      <div class="mb-3"><label class="pb-label">Credential URL</label><input type="url" class="pb-form-control" id="cUrl"></div>
+    </div>
+    <div class="modal-footer"><button class="btn-pb-outline" data-bs-dismiss="modal">Cancel</button><button class="btn-pb-primary" onclick="saveCert()"><i class="bi bi-save2 me-1"></i>Save</button></div>
+  </div></div>
+</div>
+
+@* Service *@
+<div class="modal fade pb-modal" id="svcModal" tabindex="-1">
+  <div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title" id="svcMT">Add Service</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+      <input type="hidden" id="svId">
+      <div class="mb-3"><label class="pb-label">Title *</label><input type="text" class="pb-form-control" id="svTitle"></div>
+      <div class="mb-3"><label class="pb-label">Description *</label><textarea class="pb-form-control" id="svDesc" rows="4"></textarea></div>
+      <div class="mb-3">
+        <label class="pb-label">Bootstrap Icon <small style="color:var(--pb-muted)">— <a href="https://icons.getbootstrap.com" target="_blank" style="color:var(--pb-accent)">browse</a></small></label>
+        <div class="d-flex gap-2 align-items-center">
+          <input type="text" class="pb-form-control" id="svIcon" placeholder="bi bi-code-slash" oninput="document.getElementById('svIconPrev').className=this.value+' fs-4'">
+          <i id="svIconPrev" class="bi bi-code-slash fs-4" style="color:var(--pb-primary);min-width:28px"></i>
+        </div>
+      </div>
+      <div class="mb-3"><label class="pb-label">Sort Order</label><input type="number" class="pb-form-control" id="svSort" value="0" min="0"></div>
+    </div>
+    <div class="modal-footer"><button class="btn-pb-outline" data-bs-dismiss="modal">Cancel</button><button class="btn-pb-primary" onclick="saveSvc()"><i class="bi bi-save2 me-1"></i>Save</button></div>
+  </div></div>
+</div>
+
+@* Testimonial *@
+<div class="modal fade pb-modal" id="testModal" tabindex="-1">
+  <div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header"><h5 class="modal-title" id="testMT">Add Testimonial</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+      <input type="hidden" id="tmId">
+      <input type="hidden" id="tmRat" value="5">
+      <div class="mb-3"><label class="pb-label">Client Name *</label><input type="text" class="pb-form-control" id="tmName"></div>
+      <div class="row g-3 mb-3">
+        <div class="col-6"><label class="pb-label">Title / Role</label><input type="text" class="pb-form-control" id="tmTitle"></div>
+        <div class="col-6"><label class="pb-label">Company</label><input type="text" class="pb-form-control" id="tmCo"></div>
+      </div>
+      <div class="mb-3"><label class="pb-label">Message *</label><textarea class="pb-form-control" id="tmMsg" rows="4"></textarea></div>
+      <div class="mb-3">
+        <label class="pb-label">Rating</label>
+        <div class="star-rating" id="starRating">
+          <i class="bi bi-star-fill on" data-v="1" onclick="setRating(1)"></i>
+          <i class="bi bi-star-fill on" data-v="2" onclick="setRating(2)"></i>
+          <i class="bi bi-star-fill on" data-v="3" onclick="setRating(3)"></i>
+          <i class="bi bi-star-fill on" data-v="4" onclick="setRating(4)"></i>
+          <i class="bi bi-star-fill on" data-v="5" onclick="setRating(5)"></i>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer"><button class="btn-pb-outline" data-bs-dismiss="modal">Cancel</button><button class="btn-pb-primary" onclick="saveTest()"><i class="bi bi-save2 me-1"></i>Save</button></div>
+  </div></div>
+</div>
+
+@section Scripts {
+<script>
+/* ── Data loaded from embedded JSON, no C# in onclick ── */
+const PID  = @portfolioId;
+const UID  = @userId;
+const PBD  = JSON.parse(document.getElementById('pb-data').textContent);
+
+/* ── Tabs ── */
+document.querySelectorAll('#builderTabs .nav-link').forEach(b =>
+  b.addEventListener('click', () => showTab(b.dataset.tab)));
+
+function showTab(n) {
+  document.querySelectorAll('#builderTabs .nav-link').forEach(b => b.classList.toggle('active', b.dataset.tab === n));
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('d-none', p.id !== 'tab-' + n));
+}
+
+/* ── Image preview ── */
+function previewImg(inp) {
+  if (!inp.files[0]) return;
+  const r = new FileReader();
+  r.onload = e => { document.getElementById('profilePreviewWrap').innerHTML = `<img id="profileImg" src="${e.target.result}" style="width:72px;height:72px;border-radius:50%;object-fit:cover;border:3px solid var(--pb-primary)">`; };
+  r.readAsDataURL(inp.files[0]);
+}
+
+/* ── Wire up edit buttons using data-* attributes ── */
+document.addEventListener('DOMContentLoaded', function() {
+  document.querySelectorAll('[data-edit-skill]').forEach(btn =>
+    btn.addEventListener('click', () => openSkillModal(+btn.dataset.editSkill)));
+  document.querySelectorAll('[data-edit-exp]').forEach(btn =>
+    btn.addEventListener('click', () => openExpModal(+btn.dataset.editExp)));
+  document.querySelectorAll('[data-edit-edu]').forEach(btn =>
+    btn.addEventListener('click', () => openEduModal(+btn.dataset.editEdu)));
+  document.querySelectorAll('[data-edit-proj]').forEach(btn =>
+    btn.addEventListener('click', () => openProjModal(+btn.dataset.editProj)));
+  document.querySelectorAll('[data-edit-cert]').forEach(btn =>
+    btn.addEventListener('click', () => openCertModal(+btn.dataset.editCert)));
+  document.querySelectorAll('[data-edit-svc]').forEach(btn =>
+    btn.addEventListener('click', () => openSvcModal(+btn.dataset.editSvc)));
+  document.querySelectorAll('[data-edit-test]').forEach(btn =>
+    btn.addEventListener('click', () => openTestModal(+btn.dataset.editTest)));
+});
+
+/* ── Basic Info ── */
+async function saveBasicInfo() {
+  if (!$('#fullName').val().trim()) { Swal.fire({icon:'warning',title:'Full name required',confirmButtonColor:'#7c3aed'}); return; }
+  let imgPath = document.getElementById('profileImagePath').value || '';
+  const fi = document.getElementById('profilePhoto');
+  if (fi.files[0] && PID > 0) {
+    Swal.fire({title:'Uploading…',didOpen:()=>Swal.showLoading(),allowOutsideClick:false});
+    const fd = new FormData(); fd.append('file', fi.files[0]); fd.append('portfolioId', PID);
+    const r = await fetch('@Url.Action("UploadImage","Portfolio")', {method:'POST',body:fd});
+    const j = await r.json(); Swal.close();
+    if (j.success) { imgPath = j.path; document.getElementById('profileImagePath').value = imgPath; }
+  }
+  pbAjax('@Url.Action("SaveBasicInfo","Portfolio")', {
+    portfolioId:PID||0, userId:UID,
+    fullName:$('#fullName').val(), title:$('#title').val(), tagLine:$('#tagLine').val(),
+    email:$('#pbEmail').val(), phone:$('#phone').val(), location:$('#location').val(),
+    website:$('#website').val(), linkedInUrl:$('#linkedInUrl').val(),
+    gitHubUrl:$('#gitHubUrl').val(), twitterUrl:$('#twitterUrl').val(),
+    aboutMe:$('#aboutMe').val(), profileImagePath:imgPath,
+    themeColor:document.getElementById('themeColor')?.value || '@(Model?.ThemeColor??"#7c3aed")',
+    fontFamily:document.getElementById('fontFamily')?.value || 'Poppins',
+    templateName:document.getElementById('templateName')?.value || 'Modern'
+  }, res => { if (!PID && res.portfolioId) document.getElementById('portfolioId').value = res.portfolioId; });
+}
+
+/* ── Theme ── */
+function selColor(h) {
+  document.getElementById('themeColor').value = h;
+  document.getElementById('colorCode').textContent = h;
+  document.querySelectorAll('.color-swatch').forEach(s => s.classList.toggle('selected', s.title === h));
+}
+function saveTheme() {
+  pbAjax('@Url.Action("SaveBasicInfo","Portfolio")', {
+    portfolioId:PID, userId:UID,
+    fullName:'@Html.Raw((Model?.FullName??"").Replace("'","\\'"))',
+    themeColor:document.getElementById('themeColor').value,
+    fontFamily:document.getElementById('fontFamily').value,
+    templateName:document.getElementById('templateName').value
+  });
+}
+
+/* ── Publish / Download ── */
+function pubPortfolio(p) { pbAjax('@Url.Action("Publish","Portfolio")', {portfolioId:PID,publish:p}, ()=>setTimeout(()=>location.reload(),1800)); }
+function dlPortfolio(id) { if(!id){Swal.fire({icon:'warning',title:'Save portfolio first',confirmButtonColor:'#7c3aed'});return;} window.location.href='/Portfolio/Download?portfolioId='+id; }
+
+/* ── Delete ── */
+const DELURLS = {
+  Skill:'@Url.Action("DeleteSkill","Portfolio")', Experience:'@Url.Action("DeleteExperience","Portfolio")',
+  Education:'@Url.Action("DeleteEducation","Portfolio")', Project:'@Url.Action("DeleteProject","Portfolio")',
+  Certification:'@Url.Action("DeleteCertification","Portfolio")', Service:'@Url.Action("DeleteService","Portfolio")',
+  Testimonial:'@Url.Action("DeleteTestimonial","Portfolio")'
+};
+function del(type, id, rowId) {
+  Swal.fire({title:'Delete this '+type+'?',text:'Cannot be undone.',icon:'warning',showCancelButton:true,confirmButtonColor:'#ef4444',cancelButtonColor:'#6b7280',confirmButtonText:'Delete'})
+    .then(r => { if(!r.isConfirmed) return;
+      $.post(DELURLS[type],{id},res=>{
+        if(res.success){const row=document.getElementById(rowId);if(row){row.style.transition='all .3s';row.style.opacity='0';row.style.maxHeight='0';row.style.overflow='hidden';setTimeout(()=>row.remove(),320);}Swal.fire({icon:'success',title:'Deleted!',timer:1300,showConfirmButton:false});}
+        else Swal.fire({icon:'error',title:'Error',text:res.message});
+      });
+    });
+}
+
+/* ════ SKILL ════ */
+function openSkillModal(id) {
+  const s = id ? PBD.skills.find(x => x.skillId === id) : null;
+  $('#sId').val(id||0); $('#sName').val(s?.skillName||''); $('#sCat').val(s?.category||'');
+  $('#sPct').val(s?.percentage||80); $('#sSort').val(s?.sortOrder||0);
+  document.getElementById('sPctLbl').textContent = s?.percentage||80;
+  document.getElementById('skillMT').textContent = id ? 'Edit Skill' : 'Add Skill';
+  new bootstrap.Modal(document.getElementById('skillModal')).show();
+}
+function saveSkill() {
+  if(!$('#sName').val().trim()){Swal.fire({icon:'warning',title:'Skill name required',confirmButtonColor:'#7c3aed'});return;}
+  pbAjax('@Url.Action("SaveSkill","Portfolio")', {
+    skillId:parseInt($('#sId').val())||0, portfolioId:PID,
+    skillName:$('#sName').val(), category:$('#sCat').val(),
+    percentage:parseInt($('#sPct').val()), sortOrder:parseInt($('#sSort').val())||0
+  }, ()=>{bootstrap.Modal.getInstance(document.getElementById('skillModal')).hide(); setTimeout(()=>location.reload(),1600);});
+}
+
+/* ════ EXPERIENCE ════ */
+function openExpModal(id) {
+  const e = id ? PBD.experiences.find(x => x.experienceId === id) : null;
+  $('#eId').val(id||0); $('#eCo').val(e?.company||''); $('#ePos').val(e?.position||'');
+  $('#eLoc').val(e?.location||''); $('#eTech').val(e?.technologies||'');
+  $('#eSd').val(e?.startDate?e.startDate.substring(0,10):'');
+  $('#eEd').val(e?.endDate?e.endDate.substring(0,10):'');
+  $('#eCur').prop('checked',e?.isCurrentJob||false);
+  document.getElementById('eEd').disabled = e?.isCurrentJob||false;
+  $('#eDesc').val(e?.description||'');
+  document.getElementById('expMT').textContent = id ? 'Edit Experience' : 'Add Experience';
+  new bootstrap.Modal(document.getElementById('expModal')).show();
+}
+function saveExp() {
+  if(!$('#eCo').val()||!$('#ePos').val()||!$('#eSd').val()){Swal.fire({icon:'warning',title:'Company, Position & Start Date required',confirmButtonColor:'#7c3aed'});return;}
+  pbAjax('@Url.Action("SaveExperience","Portfolio")', {
+    experienceId:parseInt($('#eId').val())||0, portfolioId:PID,
+    company:$('#eCo').val(), position:$('#ePos').val(), location:$('#eLoc').val(),
+    startDate:$('#eSd').val(), endDate:$('#eEd').val()||null,
+    isCurrentJob:$('#eCur').is(':checked'), description:$('#eDesc').val(), technologies:$('#eTech').val()
+  }, ()=>{bootstrap.Modal.getInstance(document.getElementById('expModal')).hide(); setTimeout(()=>location.reload(),1600);});
+}
+
+/* ════ EDUCATION ════ */
+function openEduModal(id) {
+  const e = id ? PBD.educations.find(x => x.educationId === id) : null;
+  $('#edId').val(id||0); $('#edInst').val(e?.institution||''); $('#edDeg').val(e?.degree||'');
+  $('#edField').val(e?.fieldOfStudy||''); $('#edGrade').val(e?.grade||'');
+  $('#edSd').val(e?.startDate?e.startDate.substring(0,10):'');
+  $('#edEd').val(e?.endDate?e.endDate.substring(0,10):'');
+  $('#edCur').prop('checked',e?.isCurrentlyStudying||false);
+  $('#edDesc').val(e?.description||'');
+  document.getElementById('eduMT').textContent = id ? 'Edit Education' : 'Add Education';
+  new bootstrap.Modal(document.getElementById('eduModal')).show();
+}
+function saveEdu() {
+  if(!$('#edInst').val()||!$('#edDeg').val()||!$('#edSd').val()){Swal.fire({icon:'warning',title:'Institution, Degree & Start Date required',confirmButtonColor:'#7c3aed'});return;}
+  pbAjax('@Url.Action("SaveEducation","Portfolio")', {
+    educationId:parseInt($('#edId').val())||0, portfolioId:PID,
+    institution:$('#edInst').val(), degree:$('#edDeg').val(), fieldOfStudy:$('#edField').val(),
+    startDate:$('#edSd').val(), endDate:$('#edEd').val()||null,
+    isCurrentlyStudying:$('#edCur').is(':checked'), grade:$('#edGrade').val(), description:$('#edDesc').val()
+  }, ()=>{bootstrap.Modal.getInstance(document.getElementById('eduModal')).hide(); setTimeout(()=>location.reload(),1600);});
+}
+
+/* ════ PROJECT ════ */
+function openProjModal(id) {
+  const p = id ? PBD.projects.find(x => x.projectId === id) : null;
+  $('#pId').val(id||0); $('#pTitle').val(p?.title||''); $('#pDesc').val(p?.description||'');
+  $('#pTech').val(p?.technologies||''); $('#pLive').val(p?.liveUrl||'');
+  $('#pGit').val(p?.gitHubUrl||''); $('#pCat').val(p?.category||'');
+  $('#pSort').val(p?.sortOrder||0); $('#pFeat').prop('checked',p?.isFeatured||false);
+  document.getElementById('projMT').textContent = id ? 'Edit Project' : 'Add Project';
+  new bootstrap.Modal(document.getElementById('projModal')).show();
+}
+function saveProj() {
+  if(!$('#pTitle').val()||!$('#pDesc').val()){Swal.fire({icon:'warning',title:'Title & Description required',confirmButtonColor:'#7c3aed'});return;}
+  pbAjax('@Url.Action("SaveProject","Portfolio")', {
+    projectId:parseInt($('#pId').val())||0, portfolioId:PID,
+    title:$('#pTitle').val(), description:$('#pDesc').val(), technologies:$('#pTech').val(),
+    liveUrl:$('#pLive').val(), gitHubUrl:$('#pGit').val(), category:$('#pCat').val(),
+    sortOrder:parseInt($('#pSort').val())||0, isFeatured:$('#pFeat').is(':checked')
+  }, ()=>{bootstrap.Modal.getInstance(document.getElementById('projModal')).hide(); setTimeout(()=>location.reload(),1600);});
+}
+
+/* ════ CERTIFICATION ════ */
+function openCertModal(id) {
+  const c = id ? PBD.certifications.find(x => x.certificationId === id) : null;
+  $('#cId').val(id||0); $('#cName').val(c?.certName||''); $('#cOrg').val(c?.issuingOrg||'');
+  $('#cIssue').val(c?.issueDate?c.issueDate.substring(0,10):'');
+  $('#cExp').val(c?.expiryDate?c.expiryDate.substring(0,10):'');
+  $('#cCred').val(c?.credentialId||''); $('#cUrl').val(c?.certUrl||'');
+  document.getElementById('certMT').textContent = id ? 'Edit Certification' : 'Add Certification';
+  new bootstrap.Modal(document.getElementById('certModal')).show();
+}
+function saveCert() {
+  if(!$('#cName').val()||!$('#cOrg').val()||!$('#cIssue').val()){Swal.fire({icon:'warning',title:'Name, Org & Issue Date required',confirmButtonColor:'#7c3aed'});return;}
+  pbAjax('@Url.Action("SaveCertification","Portfolio")', {
+    certificationId:parseInt($('#cId').val())||0, portfolioId:PID,
+    certName:$('#cName').val(), issuingOrg:$('#cOrg').val(),
+    issueDate:$('#cIssue').val(), expiryDate:$('#cExp').val()||null,
+    credentialId:$('#cCred').val(), certUrl:$('#cUrl').val()
+  }, ()=>{bootstrap.Modal.getInstance(document.getElementById('certModal')).hide(); setTimeout(()=>location.reload(),1600);});
+}
+
+/* ════ SERVICE ════ */
+function openSvcModal(id) {
+  const s = id ? PBD.services.find(x => x.serviceId === id) : null;
+  $('#svId').val(id||0); $('#svTitle').val(s?.title||''); $('#svDesc').val(s?.description||'');
+  $('#svIcon').val(s?.icon||'bi bi-gear'); $('#svSort').val(s?.sortOrder||0);
+  document.getElementById('svIconPrev').className = (s?.icon||'bi bi-gear') + ' fs-4';
+  document.getElementById('svcMT').textContent = id ? 'Edit Service' : 'Add Service';
+  new bootstrap.Modal(document.getElementById('svcModal')).show();
+}
+function saveSvc() {
+  if(!$('#svTitle').val()||!$('#svDesc').val()){Swal.fire({icon:'warning',title:'Title & Description required',confirmButtonColor:'#7c3aed'});return;}
+  pbAjax('@Url.Action("SaveService","Portfolio")', {
+    serviceId:parseInt($('#svId').val())||0, portfolioId:PID,
+    title:$('#svTitle').val(), description:$('#svDesc').val(),
+    icon:$('#svIcon').val()||'bi bi-gear', sortOrder:parseInt($('#svSort').val())||0
+  }, ()=>{bootstrap.Modal.getInstance(document.getElementById('svcModal')).hide(); setTimeout(()=>location.reload(),1600);});
+}
+
+/* ════ TESTIMONIAL ════ */
+function setRating(v) {
+  document.getElementById('tmRat').value = v;
+  document.querySelectorAll('#starRating i').forEach(s => s.classList.toggle('on', +s.dataset.v <= v));
+}
+function openTestModal(id) {
+  const t = id ? PBD.testimonials.find(x => x.testimonialId === id) : null;
+  $('#tmId').val(id||0); $('#tmName').val(t?.clientName||''); $('#tmTitle').val(t?.clientTitle||'');
+  $('#tmCo').val(t?.clientCompany||''); $('#tmMsg').val(t?.message||'');
+  setRating(t?.rating||5);
+  document.getElementById('testMT').textContent = id ? 'Edit Testimonial' : 'Add Testimonial';
+  new bootstrap.Modal(document.getElementById('testModal')).show();
+}
+function saveTest() {
+  if(!$('#tmName').val()||!$('#tmMsg').val()){Swal.fire({icon:'warning',title:'Name & Message required',confirmButtonColor:'#7c3aed'});return;}
+  pbAjax('@Url.Action("SaveTestimonial","Portfolio")', {
+    testimonialId:parseInt($('#tmId').val())||0, portfolioId:PID,
+    clientName:$('#tmName').val(), clientTitle:$('#tmTitle').val(),
+    clientCompany:$('#tmCo').val(), message:$('#tmMsg').val(),
+    rating:parseInt(document.getElementById('tmRat').value)
+  }, ()=>{bootstrap.Modal.getInstance(document.getElementById('testModal')).hide(); setTimeout(()=>location.reload(),1600);});
+}
+</script>
+}

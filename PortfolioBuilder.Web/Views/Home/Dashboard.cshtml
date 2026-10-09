@@ -1,0 +1,109 @@
+@{
+    ViewData["Title"] = "Dashboard";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var username     = Context.Session.GetString("Username") ?? "User";
+    var roleName     = Context.Session.GetString("RoleName") ?? "User";
+    var hasPortfolio = (bool)(ViewBag.HasPortfolio ?? false);
+    var isPublished  = (bool)(ViewBag.IsPublished ?? false);
+    var publicUrl    = (string)(ViewBag.PublicUrl ?? "");
+    var skillCount   = (int)(ViewBag.SkillCount ?? 0);
+    var projectCount = (int)(ViewBag.ProjectCount ?? 0);
+    var expCount     = (int)(ViewBag.ExpCount ?? 0);
+    var portfolioId  = (int)(ViewBag.PortfolioId ?? 0);
+}
+
+<div style="background:linear-gradient(135deg,rgba(124,58,237,.12),rgba(6,182,212,.07));border:1px solid rgba(124,58,237,.2);border-radius:16px;padding:1.6rem 2rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;margin-bottom:1.65rem">
+  <div>
+    <p style="color:var(--pb-muted);font-size:.76rem;margin-bottom:.18rem">Welcome back,</p>
+    <h2 style="font-size:1.55rem;font-weight:800;margin:0">@username <span style="color:var(--pb-primary)">👋</span></h2>
+    <p style="color:var(--pb-muted);font-size:.8rem;margin-top:.22rem">
+      <i class="bi bi-shield-check me-1" style="color:var(--pb-accent)"></i>@roleName
+      @if (isPublished) { <span class="badge-active ms-2"><i class="bi bi-globe me-1"></i>Live</span> }
+    </p>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    @if (!hasPortfolio)
+    { <a href="@Url.Action("Builder","Portfolio")" class="btn-pb-primary"><i class="bi bi-plus-lg me-1"></i>Create Portfolio</a> }
+    else
+    {
+      <a href="@Url.Action("Preview","Portfolio")" target="_blank" class="btn-pb-outline" style="font-size:.81rem"><i class="bi bi-eye me-1"></i>Preview</a>
+      <a href="@Url.Action("Builder","Portfolio")" class="btn-pb-primary" style="font-size:.81rem"><i class="bi bi-pencil-square me-1"></i>Edit</a>
+    }
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-3 col-6"><div class="stat-card"><div class="stat-icon purple"><i class="bi bi-person-vcard-fill"></i></div><div><div class="stat-value">@(hasPortfolio?1:0)</div><div class="stat-label">Portfolio</div></div></div></div>
+  <div class="col-md-3 col-6"><div class="stat-card"><div class="stat-icon cyan"><i class="bi bi-bar-chart-fill"></i></div><div><div class="stat-value">@skillCount</div><div class="stat-label">Skills</div></div></div></div>
+  <div class="col-md-3 col-6"><div class="stat-card"><div class="stat-icon green"><i class="bi bi-code-square"></i></div><div><div class="stat-value">@projectCount</div><div class="stat-label">Projects</div></div></div></div>
+  <div class="col-md-3 col-6"><div class="stat-card"><div class="stat-icon orange"><i class="bi bi-briefcase-fill"></i></div><div><div class="stat-value">@expCount</div><div class="stat-label">Experience</div></div></div></div>
+</div>
+
+<div class="row g-4">
+  <div class="col-md-6">
+    <div class="pb-card">
+      <div class="pb-card-header"><h5 class="pb-card-title">Quick Actions</h5></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.65rem">
+        @foreach(var (icon,label,url,bg) in new[]{
+          ("bi-pencil-square","Build Portfolio","/Portfolio/Builder","rgba(124,58,237,.1)"),
+          ("bi-eye","Preview","/Portfolio/Preview","rgba(6,182,212,.1)"),
+          ("bi-briefcase","My Portfolio","/Portfolio/MyPortfolio","rgba(16,185,129,.1)"),
+          ("bi-download","Download ZIP","#dl","rgba(249,115,22,.1)"),
+          ("bi-shield-lock","Roles","/Master/Roles","rgba(99,102,241,.1)"),
+          ("bi-people","Users","/Master/Users","rgba(236,72,153,.1)")
+        }){
+          <a href="@url" @Html.Raw(url=="#dl"?$"onclick=\"dlPortfolio({portfolioId});return false;\"":" ") style="background:@bg;border:1px solid var(--pb-border);border-radius:10px;padding:.82rem 1rem;display:flex;align-items:center;gap:.6rem;text-decoration:none;color:var(--pb-text);transition:transform .2s;font-size:.82rem;font-weight:600" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform=''">
+            <i class="bi @icon" style="font-size:1.1rem;color:var(--pb-primary)"></i>@label
+          </a>
+        }
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-6">
+    <div class="pb-card">
+      <div class="pb-card-header"><h5 class="pb-card-title">Getting Started</h5></div>
+      <div style="display:flex;flex-direction:column;gap:.55rem">
+        @foreach(var (title,desc,done) in new[]{
+          ("Basic Info","Name, title, tagline & contacts",hasPortfolio),
+          ("Skills","Showcase your technical stack",skillCount>0),
+          ("Experience","Share your work history",expCount>0),
+          ("Projects","Show off your best work",projectCount>0),
+          ("Theme & Colors","Personalise your look",false),
+          ("Publish","Go live or download ZIP",isPublished)
+        }){
+          <div style="display:flex;align-items:center;gap:.7rem">
+            <div style="width:22px;height:22px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:.64rem;font-weight:800;@(done?"background:rgba(16,185,129,.14);color:#10b981":"background:rgba(124,58,237,.14);color:var(--pb-primary)")">@(done?"✓":"")</div>
+            <div><strong style="font-size:.82rem;display:block;@(done?"text-decoration:line-through;opacity:.45":"")">@title</strong><span style="font-size:.72rem;color:var(--pb-muted)">@desc</span></div>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+
+  @if (isPublished && !string.IsNullOrEmpty(publicUrl))
+  {
+    <div class="col-12">
+      <div style="background:rgba(16,185,129,.07);border:1px solid rgba(16,185,129,.2);border-radius:12px;padding:1.05rem 1.5rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.65rem">
+        <div>
+          <p style="color:#10b981;font-weight:700;margin-bottom:.2rem"><i class="bi bi-check-circle-fill me-2"></i>Your portfolio is live!</p>
+          <code style="font-size:.78rem;color:var(--pb-accent)">/portfolio/@publicUrl</code>
+        </div>
+        <div class="d-flex gap-2">
+          <a href="/portfolio/@publicUrl" target="_blank" class="btn-pb-outline" style="font-size:.79rem"><i class="bi bi-box-arrow-up-right me-1"></i>Open</a>
+          <button class="btn-pb-outline" style="font-size:.79rem" onclick="navigator.clipboard.writeText(location.origin+'/portfolio/@publicUrl').then(()=>Swal.fire({icon:'success',title:'Copied!',timer:1200,showConfirmButton:false}))"><i class="bi bi-clipboard me-1"></i>Copy</button>
+          <button class="btn-pb-primary" style="font-size:.79rem" onclick="dlPortfolio(@portfolioId)"><i class="bi bi-download me-1"></i>Download ZIP</button>
+        </div>
+      </div>
+    </div>
+  }
+</div>
+
+@section Scripts {
+<script>
+  function dlPortfolio(id) {
+    if (!id) { Swal.fire({icon:'warning',title:'Save your portfolio first',confirmButtonColor:'#7c3aed'}); return; }
+    window.location.href = '/Portfolio/Download?portfolioId=' + id;
+  }
+</script>
+}

@@ -1,0 +1,110 @@
+@model IEnumerable<PortfolioBuilder.Core.Models.UserModel>
+@{
+    ViewData["Title"] = "User Management";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<div class="pb-card">
+  <div class="pb-card-header">
+    <h4 class="pb-card-title"><i class="bi bi-people me-2" style="color:var(--pb-primary)"></i>User Management</h4>
+    <button class="btn-pb-primary" onclick="openUserModal()"><i class="bi bi-person-plus me-1"></i>New User</button>
+  </div>
+  <table class="pb-table">
+    <thead><tr><th>#</th><th>Username</th><th>Email</th><th>Role</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead>
+    <tbody>
+      @foreach (var u in Model)
+      {
+        <tr>
+          <td>@u.UserId</td>
+          <td>
+            <div style="display:flex;align-items:center;gap:.6rem">
+              <div style="width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--pb-primary),var(--pb-accent));display:flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:700;color:#fff">@u.Username[0].ToString().ToUpper()</div>
+              <strong style="font-size:.875rem">@u.Username</strong>
+            </div>
+          </td>
+          <td style="color:var(--pb-muted);font-size:.85rem">@u.Email</td>
+          <td><span style="background:rgba(6,182,212,.12);color:#06b6d4;padding:.2rem .65rem;border-radius:99px;font-size:.72rem;font-weight:600">@u.RoleName</span></td>
+          <td><span class="@(u.IsActive ? "badge-active" : "badge-inactive")">@(u.IsActive ? "Active" : "Inactive")</span></td>
+          <td style="color:var(--pb-muted);font-size:.8rem">@u.CreatedAt.ToString("dd MMM yyyy")</td>
+          <td>
+            <div class="d-flex gap-1">
+              <button class="btn-sm-icon success" onclick="editUser(@u.UserId)" title="Edit"><i class="bi bi-pencil"></i></button>
+              <button class="btn-sm-icon danger" onclick="deleteUser(@u.UserId)" title="Delete"><i class="bi bi-trash"></i></button>
+            </div>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+<!-- User Modal -->
+<div class="modal fade pb-modal" id="userModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title" id="userModalTitle">Add User</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <input type="hidden" id="uUserId">
+        <div class="row g-3">
+          <div class="col-6"><label class="pb-label">Username *</label><input type="text" class="pb-form-control" id="uUsername"></div>
+          <div class="col-6"><label class="pb-label">Email *</label><input type="email" class="pb-form-control" id="uEmail"></div>
+          <div class="col-6" id="pwField">
+            <label class="pb-label">Password *</label>
+            <input type="password" class="pb-form-control" id="uPassword" placeholder="Min 8 characters">
+          </div>
+          <div class="col-6">
+            <label class="pb-label">Role *</label>
+            <select class="pb-form-control" id="uRoleId">
+              @foreach (var r in (IEnumerable<PortfolioBuilder.Core.Models.RoleModel>)ViewBag.Roles)
+              { <option value="@r.RoleId">@r.RoleName</option> }
+            </select>
+          </div>
+          <div class="col-6 d-flex align-items-end">
+            <label class="d-flex align-items-center gap-2">
+              <input type="checkbox" id="uIsActive" checked> Active
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-pb-outline" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn-pb-primary" onclick="saveUser()"><i class="bi bi-save me-1"></i>Save User</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+@section Scripts {
+<script>
+  function openUserModal() {
+    $('#uUserId').val(0); $('#uUsername,#uEmail,#uPassword').val('');
+    $('#uRoleId').val(3); $('#uIsActive').prop('checked', true);
+    $('#pwField').show(); $('#userModalTitle').text('Add User');
+    new bootstrap.Modal(document.getElementById('userModal')).show();
+  }
+
+  function editUser(id) {
+    $.get('@Url.Action("GetUser","Master")', {id}, data => {
+      $('#uUserId').val(data.userId); $('#uUsername').val(data.username);
+      $('#uEmail').val(data.email); $('#uRoleId').val(data.roleId);
+      $('#uIsActive').prop('checked', data.isActive);
+      $('#pwField').hide(); $('#userModalTitle').text('Edit User');
+      new bootstrap.Modal(document.getElementById('userModal')).show();
+    });
+  }
+
+  function saveUser() {
+    const uid = parseInt($('#uUserId').val()) || 0;
+    const data = {
+      user: { userId: uid, username: $('#uUsername').val(), email: $('#uEmail').val(), roleId: parseInt($('#uRoleId').val()), isActive: $('#uIsActive').is(':checked') },
+      password: uid === 0 ? $('#uPassword').val() : ''
+    };
+    if (!data.user.username || !data.user.email) { Swal.fire({icon:'warning',title:'Required',text:'Username and email are required.'}); return; }
+    pbAjax('@Url.Action("SaveUser","Master")', data, () => { bootstrap.Modal.getInstance(document.getElementById('userModal')).hide(); setTimeout(()=>location.reload(),1600); });
+  }
+
+  function deleteUser(id) {
+    confirmDelete('@Url.Action("DeleteUser","Master")', id, () => setTimeout(()=>location.reload(),1600));
+  }
+</script>
+}

@@ -1,0 +1,505 @@
+@model PortfolioBuilder.Core.Models.PortfolioModel
+@{
+    var theme = Model?.ThemeColor ?? "#7c3aed";
+}
+
+@if (Model == null)
+{
+  <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1rem;padding-top:60px">
+    <i class="bi bi-person-vcard" style="font-size:4rem;color:#7c3aed"></i>
+    <h2>No portfolio data</h2>
+    <p style="color:#999">Build your portfolio to see the preview here.</p>
+  </div>
+  return;
+}
+
+<!-- ── Navbar ── -->
+<nav class="pf-nav" id="pfNav">
+  <div class="inner">
+    <a href="#home" class="pf-brand">@(Model.FullName?.Split(' ')[0] ?? "P")<span>.</span></a>
+    <ul class="pf-links">
+      <li><a href="#about">About</a></li>
+      @if (Model.Skills?.Count > 0)      { <li><a href="#skills">Skills</a></li> }
+      @if (Model.Experiences?.Count > 0) { <li><a href="#experience">Experience</a></li> }
+      @if (Model.Educations?.Count > 0)  { <li><a href="#education">Education</a></li> }
+      @if (Model.Projects?.Count > 0)    { <li><a href="#projects">Projects</a></li> }
+      @if (Model.Services?.Count > 0)    { <li><a href="#services">Services</a></li> }
+      <li><a href="#contact">Contact</a></li>
+    </ul>
+    <button id="mobileMenuBtn" onclick="document.querySelector('.pf-links').classList.toggle('open')"
+            style="display:none;background:none;border:none;color:var(--text);font-size:1.4rem;cursor:pointer">
+      <i class="bi bi-list"></i>
+    </button>
+  </div>
+</nav>
+
+<!-- ── Hero ── -->
+<section class="pf-hero" id="home">
+  <div class="hero-glow"></div>
+  <div class="hero-grid">
+    <div class="hero-text">
+      <p class="hero-label">Hello, I'm</p>
+      <h1 class="hero-name">@Model.FullName</h1>
+      <div class="hero-role" id="typedRole"
+           data-roles="@Model.Title@(string.IsNullOrEmpty(Model.Title)?"":"|")Developer|Creator|Professional">
+        @Model.Title
+      </div>
+      <p class="hero-bio">@Model.TagLine</p>
+      <div class="hero-btns">
+        <a href="#contact" class="btn-pf btn-pf-primary"><i class="bi bi-envelope-fill me-2"></i>Hire Me</a>
+        @if (Model.Projects?.Count > 0)
+        { <a href="#projects" class="btn-pf btn-pf-outline"><i class="bi bi-folder2-open me-2"></i>My Work</a> }
+      </div>
+      <div class="hero-socials">
+        @if (!string.IsNullOrEmpty(Model.LinkedInUrl)) { <a class="social-btn" href="@Model.LinkedInUrl" target="_blank" rel="noopener"><i class="bi bi-linkedin"></i></a> }
+        @if (!string.IsNullOrEmpty(Model.GitHubUrl))   { <a class="social-btn" href="@Model.GitHubUrl"   target="_blank" rel="noopener"><i class="bi bi-github"></i></a> }
+        @if (!string.IsNullOrEmpty(Model.TwitterUrl))  { <a class="social-btn" href="@Model.TwitterUrl"  target="_blank" rel="noopener"><i class="bi bi-twitter-x"></i></a> }
+        @if (!string.IsNullOrEmpty(Model.Website))     { <a class="social-btn" href="@Model.Website"     target="_blank" rel="noopener"><i class="bi bi-globe"></i></a> }
+      </div>
+    </div>
+
+    <div class="hero-img-wrap">
+      <div class="avatar-outer">
+        @if (!string.IsNullOrEmpty(Model.ProfileImagePath))
+        {
+          <img src="@Model.ProfileImagePath" alt="@Model.FullName profile photo">
+        }
+        else
+        {
+          <div style="width:100%;height:100%;border-radius:50%;background:linear-gradient(135deg,@(theme)55,@(theme)22);display:flex;align-items:center;justify-content:center;font-size:5rem;color:@theme">
+            <i class="bi bi-person-fill"></i>
+          </div>
+        }
+      </div>
+      <div class="avatar-badge">
+        <div class="pulse-dot"></div>
+        <span>Available for work</span>
+      </div>
+    </div>
+  </div>
+  <div class="scroll-down">
+    <div class="scroll-line"></div>
+    <span>Scroll</span>
+  </div>
+</section>
+
+<!-- ── About ── -->
+<section class="section section-alt" id="about">
+  <div class="container">
+    <h2 class="sec-title">About <span>Me</span></h2>
+    <div class="sec-line"></div>
+    <div class="about-grid">
+      <div class="about-text fade-up">
+        <p>@Model.AboutMe</p>
+      </div>
+      <div class="about-facts fade-up">
+        @if (!string.IsNullOrEmpty(Model.Email))    { <div class="fact-item"><i class="bi bi-envelope-fill"></i><span>@Model.Email</span></div> }
+        @if (!string.IsNullOrEmpty(Model.Phone))    { <div class="fact-item"><i class="bi bi-telephone-fill"></i><span>@Model.Phone</span></div> }
+        @if (!string.IsNullOrEmpty(Model.Location)) { <div class="fact-item"><i class="bi bi-geo-alt-fill"></i><span>@Model.Location</span></div> }
+        @if (!string.IsNullOrEmpty(Model.Website))  { <div class="fact-item"><i class="bi bi-globe"></i><a href="@Model.Website" target="_blank" rel="noopener" style="color:var(--primary);text-decoration:none;font-size:.83rem">@Model.Website</a></div> }
+        @if (!string.IsNullOrEmpty(Model.Title))    { <div class="fact-item"><i class="bi bi-briefcase-fill"></i><span>@Model.Title</span></div> }
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── Skills ── -->
+@if (Model.Skills?.Count > 0)
+{
+  <section class="section" id="skills">
+    <div class="container">
+      <h2 class="sec-title">My <span>Skills</span></h2>
+      <div class="sec-line"></div>
+
+      @* Group by category if available *@
+      @{
+        var grouped = Model.Skills
+          .GroupBy(s => string.IsNullOrEmpty(s.Category) ? "General" : s.Category)
+          .OrderBy(g => g.Key)
+          .ToList();
+      }
+
+      @if (grouped.Count > 1)
+      {
+        foreach (var grp in grouped)
+        {
+          <h6 style="font-size:.75rem;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--primary);margin-bottom:.85rem;margin-top:1.5rem">
+            @grp.Key
+          </h6>
+          <div class="skills-grid">
+            @foreach (var s in grp.OrderByDescending(x => x.Percentage))
+            {
+              <div class="skill-card fade-up">
+                <div class="skill-top">
+                  <span class="skill-name">@s.SkillName</span>
+                  <span class="skill-pct">@s.Percentage%</span>
+                </div>
+                <div class="skill-track">
+                  <div class="skill-fill" style="width:@s.Percentage%" data-width="@s.Percentage%"></div>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      }
+      else
+      {
+        <div class="skills-grid">
+          @foreach (var s in Model.Skills.OrderByDescending(x => x.Percentage))
+          {
+            <div class="skill-card fade-up">
+              <div class="skill-top">
+                <span class="skill-name">@s.SkillName</span>
+                <span class="skill-pct">@s.Percentage%</span>
+              </div>
+              <div class="skill-track">
+                <div class="skill-fill" style="width:@s.Percentage%" data-width="@s.Percentage%"></div>
+              </div>
+              @if (!string.IsNullOrEmpty(s.Category)) { <p class="skill-cat">@s.Category</p> }
+            </div>
+          }
+        </div>
+      }
+    </div>
+  </section>
+}
+
+<!-- ── Experience ── -->
+@if (Model.Experiences?.Count > 0)
+{
+  <section class="section section-alt" id="experience">
+    <div class="container">
+      <h2 class="sec-title">Work <span>Experience</span></h2>
+      <div class="sec-line"></div>
+      <div class="timeline">
+        @foreach (var e in Model.Experiences.OrderByDescending(x => x.StartDate))
+        {
+          <div class="tl-item fade-up">
+            <div class="tl-dot"><i class="bi bi-briefcase-fill"></i></div>
+            <div class="tl-body">
+              <h4>@e.Position</h4>
+              <p class="tl-co"><i class="bi bi-building me-1"></i>@e.Company@(!string.IsNullOrEmpty(e.Location) ? " — " + e.Location : "")</p>
+              <p class="tl-meta">
+                <i class="bi bi-calendar3 me-1"></i>
+                @e.StartDate.ToString("MMM yyyy") &ndash; @(e.IsCurrentJob ? "<strong style='color:var(--primary)'>Present</strong>" : Html.Raw(e.EndDate?.ToString("MMM yyyy") ?? ""))
+                @{
+                  var months = e.IsCurrentJob
+                    ? (int)((DateTime.Now - e.StartDate).TotalDays / 30.4)
+                    : (e.EndDate.HasValue ? (int)((e.EndDate.Value - e.StartDate).TotalDays / 30.4) : 0);
+                  var years = months / 12;
+                  var rem   = months % 12;
+                  var dur   = years > 0 ? $"({years}y {rem}m)" : $"({rem}m)";
+                }
+                <span style="color:var(--muted);font-size:.72rem">@dur</span>
+              </p>
+              @if (!string.IsNullOrEmpty(e.Description))
+              {
+                <p>@e.Description</p>
+              }
+              @if (!string.IsNullOrEmpty(e.Technologies))
+              {
+                <div class="tl-tags">
+                  @foreach (var t in e.Technologies.Split(',').Select(x => x.Trim()).Where(x => !string.IsNullOrEmpty(x)))
+                  { <span class="tl-tag">@t</span> }
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  </section>
+}
+
+<!-- ── Education ── -->
+@if (Model.Educations?.Count > 0)
+{
+  <section class="section" id="education">
+    <div class="container">
+      <h2 class="sec-title">My <span>Education</span></h2>
+      <div class="sec-line"></div>
+      <div class="timeline">
+        @foreach (var e in Model.Educations.OrderByDescending(x => x.StartDate))
+        {
+          <div class="tl-item fade-up">
+            <div class="tl-dot"><i class="bi bi-mortarboard-fill"></i></div>
+            <div class="tl-body">
+              <h4>@e.Degree @(!string.IsNullOrEmpty(e.FieldOfStudy) ? "in " + e.FieldOfStudy : "")</h4>
+              <p class="tl-co"><i class="bi bi-building me-1"></i>@e.Institution</p>
+              <p class="tl-meta">
+                <i class="bi bi-calendar3 me-1"></i>
+                @e.StartDate.ToString("MMM yyyy") &ndash; @(e.IsCurrentlyStudying ? "<strong style='color:var(--primary)'>Present</strong>" : Html.Raw(e.EndDate?.ToString("MMM yyyy") ?? ""))
+                @if (!string.IsNullOrEmpty(e.Grade))
+                { <span style="margin-left:.75rem;background:rgba(var(--primary),.12);color:var(--primary);font-size:.7rem;font-weight:700;padding:.15rem .5rem;border-radius:5px">@e.Grade</span> }
+              </p>
+              @if (!string.IsNullOrEmpty(e.Description)) { <p>@e.Description</p> }
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  </section>
+}
+
+<!-- ── Projects ── -->
+@if (Model.Projects?.Count > 0)
+{
+  <section class="section section-alt" id="projects">
+    <div class="container">
+      <h2 class="sec-title">My <span>Projects</span></h2>
+      <div class="sec-line"></div>
+
+      @* Filter tabs if multiple categories *@
+      @{
+        var projCats = Model.Projects.Select(p => p.Category).Where(c => !string.IsNullOrEmpty(c)).Distinct().ToList();
+      }
+      @if (projCats.Count > 1)
+      {
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1.75rem">
+          <button class="pf-filter-btn active" onclick="filterProjects('all',this)">All</button>
+          @foreach (var cat in projCats)
+          { <button class="pf-filter-btn" onclick="filterProjects('@cat',this)">@cat</button> }
+        </div>
+      }
+
+      <div class="projects-grid" id="projectsGrid">
+        @foreach (var p in Model.Projects.OrderBy(x => x.SortOrder))
+        {
+          <div class="proj-card fade-up" data-cat="@(p.Category ?? "")">
+            @if (p.IsFeatured) { <span class="proj-feat">⭐ Featured</span> }
+            <div class="proj-img">
+              @if (!string.IsNullOrEmpty(p.ImagePath))
+              { <img src="@p.ImagePath" alt="@p.Title" loading="lazy"> }
+              else
+              { <i class="bi bi-code-slash" style="color:var(--primary)"></i> }
+            </div>
+            <div class="proj-body">
+              <h4>@p.Title</h4>
+              @if (!string.IsNullOrEmpty(p.Category))
+              { <p style="font-size:.7rem;color:var(--primary);font-weight:700;margin-bottom:.35rem;text-transform:uppercase;letter-spacing:.5px">@p.Category</p> }
+              <p>@p.Description</p>
+              @if (!string.IsNullOrEmpty(p.Technologies))
+              { <p class="proj-tech"><i class="bi bi-stack me-1"></i>@p.Technologies</p> }
+              <div class="proj-links">
+                @if (!string.IsNullOrEmpty(p.LiveUrl))   { <a href="@p.LiveUrl"   class="proj-link" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Live Demo</a> }
+                @if (!string.IsNullOrEmpty(p.GitHubUrl)) { <a href="@p.GitHubUrl" class="proj-link" target="_blank" rel="noopener"><i class="bi bi-github"></i> Source</a> }
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  </section>
+}
+
+@if (Model.Certifications != null && Model.Certifications.Count > 0)
+{
+    <section class="section" id="certifications">
+        <div class="container">
+            <h2 class="sec-title">My <span>Certifications</span></h2>
+            <div class="sec-line"></div>
+
+            <div class="certs-grid">
+                @foreach (var c in Model.Certifications.OrderByDescending(x => x.IssueDate))
+                {
+                    <div class="cert-card fade-up">
+                        <div class="cert-icon">
+                            <i class="bi bi-patch-check-fill"></i>
+                        </div>
+
+                        <h5>@c.CertName</h5>
+                        <p class="cert-org">@c.IssuingOrg</p>
+
+                        <p class="cert-date">
+                            @c.IssueDate.ToString("MMM yyyy")
+                            @if (c.ExpiryDate.HasValue)
+                            {
+                                <span> – @c.ExpiryDate.Value.ToString("MMM yyyy")</span>
+                            }
+                            else
+                            {
+                                <span style="color:var(--primary);font-size:.68rem;font-weight:700">
+                                    · No Expiry
+                                </span>
+                            }
+                        </p>
+
+                        @if (!string.IsNullOrEmpty(c.CredentialId))
+                        {
+                            <p style="font-size:.72rem;color:var(--muted);margin-top:.25rem">
+                                ID: @c.CredentialId
+                            </p>
+                        }
+
+                        @if (!string.IsNullOrEmpty(c.CertUrl))
+                        {
+                            <a href="@c.CertUrl" target="_blank" rel="noopener"
+                               style="font-size:.76rem;color:var(--primary);text-decoration:none;display:inline-flex;align-items:center;gap:.3rem;margin-top:.5rem">
+                                <i class="bi bi-award"></i> View Credential
+                            </a>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+}
+
+<!-- ── Services ── -->
+@if (Model.Services?.Count > 0)
+{
+  <section class="section section-alt" id="services">
+    <div class="container">
+      <h2 class="sec-title">My <span>Services</span></h2>
+      <div class="sec-line"></div>
+      <div class="services-grid">
+        @foreach (var s in Model.Services.OrderBy(x => x.SortOrder))
+        {
+          <div class="svc-card fade-up">
+            <div class="svc-icon">
+              <i class="@(string.IsNullOrEmpty(s.Icon) ? "bi bi-gear-fill" : s.Icon)"></i>
+            </div>
+            <h4>@s.Title</h4>
+            <p>@s.Description</p>
+          </div>
+        }
+      </div>
+    </div>
+  </section>
+}
+
+<!-- ── Testimonials ── -->
+@if (Model.Testimonials?.Count > 0)
+{
+  <section class="section" id="testimonials">
+    <div class="container">
+      <h2 class="sec-title">What <span>They Say</span></h2>
+      <div class="sec-line"></div>
+      <div class="test-grid">
+        @foreach (var t in Model.Testimonials)
+        {
+          <div class="test-card fade-up">
+            <div class="test-stars">
+              @for (int i = 1; i <= 5; i++)
+              { <i class="@(i <= t.Rating ? "bi bi-star-fill" : "bi bi-star")"></i> }
+            </div>
+            <p>"@t.Message"</p>
+            <div class="test-author">
+              <div class="test-av">@(t.ClientName?[0].ToString().ToUpper() ?? "?")</div>
+              <div>
+                <strong>@t.ClientName</strong>
+                <span>@t.ClientTitle@(!string.IsNullOrEmpty(t.ClientCompany) ? " · " + t.ClientCompany : "")</span>
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  </section>
+}
+
+<!-- ── Contact ── -->
+<section class="section @(Model.Testimonials?.Count > 0 ? "section-alt" : "")" id="contact">
+  <div class="container">
+    <h2 class="sec-title">Get In <span>Touch</span></h2>
+    <div class="sec-line"></div>
+    <div class="contact-grid">
+      @if (!string.IsNullOrEmpty(Model.Email))
+      {
+        <a href="mailto:@Model.Email" class="contact-card fade-up" style="text-decoration:none;color:inherit">
+          <i class="bi bi-envelope-fill"></i>
+          <strong>Email</strong>
+          <span>@Model.Email</span>
+        </a>
+      }
+      @if (!string.IsNullOrEmpty(Model.Phone))
+      {
+        <a href="tel:@Model.Phone" class="contact-card fade-up" style="text-decoration:none;color:inherit">
+          <i class="bi bi-telephone-fill"></i>
+          <strong>Phone</strong>
+          <span>@Model.Phone</span>
+        </a>
+      }
+      @if (!string.IsNullOrEmpty(Model.Location))
+      {
+        <div class="contact-card fade-up">
+          <i class="bi bi-geo-alt-fill"></i>
+          <strong>Location</strong>
+          <span>@Model.Location</span>
+        </div>
+      }
+    </div>
+
+    @* Social links row *@
+    @{
+      var socials = new List<(string url, string icon, string label)>();
+      if (!string.IsNullOrEmpty(Model.LinkedInUrl)) socials.Add((Model.LinkedInUrl, "bi bi-linkedin", "LinkedIn"));
+      if (!string.IsNullOrEmpty(Model.GitHubUrl))   socials.Add((Model.GitHubUrl,   "bi bi-github",   "GitHub"));
+      if (!string.IsNullOrEmpty(Model.TwitterUrl))  socials.Add((Model.TwitterUrl,  "bi bi-twitter-x","Twitter"));
+      if (!string.IsNullOrEmpty(Model.Website))     socials.Add((Model.Website,     "bi bi-globe",    "Website"));
+    }
+    @if (socials.Count > 0)
+    {
+      <div style="display:flex;justify-content:center;gap:1rem;flex-wrap:wrap;margin-top:2rem">
+        @foreach (var (url, icon, label) in socials)
+        {
+          <a href="@url" target="_blank" rel="noopener"
+             style="display:flex;align-items:center;gap:.5rem;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:.65rem 1.25rem;text-decoration:none;color:var(--muted);font-size:.85rem;font-weight:600;transition:all .2s"
+             onmouseover="this.style.borderColor='var(--primary)';this.style.color='var(--primary)'"
+             onmouseout="this.style.borderColor='var(--border)';this.style.color='var(--muted)'">
+            <i class="@icon"></i>@label
+          </a>
+        }
+      </div>
+    }
+  </div>
+</section>
+
+<!-- ── Footer ── -->
+<footer class="pf-footer">
+  <p>
+    © @DateTime.Now.Year <strong>@Model.FullName</strong>
+    &nbsp;·&nbsp; Built with <span style="color:var(--primary)">♥</span> using Portfolio Builder
+    @if (!string.IsNullOrEmpty(Model.Location))
+    { <span>&nbsp;·&nbsp; @Model.Location</span> }
+  </p>
+</footer>
+
+<style>
+  /* ── Project filter buttons ── */
+  .pf-filter-btn {
+    background: rgba(255,255,255,.05); border: 1px solid var(--border);
+    color: var(--muted); padding: .35rem 1rem; border-radius: 50px;
+    font-size: .78rem; font-weight: 600; cursor: pointer;
+    transition: all .2s; font-family: var(--font);
+  }
+  .pf-filter-btn:hover, .pf-filter-btn.active {
+    background: var(--primary); border-color: var(--primary); color: #fff;
+  }
+
+  /* ── Mobile nav ── */
+  @@media (max-width: 768px) {
+    #mobileMenuBtn { display: block !important; }
+    .pf-links {
+      display: none !important; position: absolute; top: 60px; left: 0; right: 0;
+      flex-direction: column !important; background: rgba(13,13,13,.97);
+      border-bottom: 1px solid var(--border); padding: 1rem 2rem;
+    }
+    .pf-links.open { display: flex !important; }
+  }
+</style>
+
+<script>
+  // ── Project category filter ──
+  function filterProjects(cat, btn) {
+    document.querySelectorAll('.pf-filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.proj-card').forEach(card => {
+      const show = cat === 'all' || card.dataset.cat === cat;
+      card.style.transition = 'opacity .3s, transform .3s';
+      card.style.opacity    = show ? '1' : '0';
+      card.style.transform  = show ? 'scale(1)' : 'scale(0.95)';
+      card.style.pointerEvents = show ? 'auto' : 'none';
+    });
+  }
+</script>

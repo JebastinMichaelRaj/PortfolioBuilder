@@ -1,0 +1,79 @@
+@* Roles View *@
+@model IEnumerable<PortfolioBuilder.Core.Models.RoleModel>
+@{
+    ViewData["Title"] = "Role Management";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+@section Styles {
+<style>
+  .role-chip { display:inline-flex;align-items:center;gap:.4rem;background:rgba(124,58,237,.12);color:#a78bfa;border:1px solid rgba(124,58,237,.2);padding:.25rem .75rem;border-radius:99px;font-size:.78rem;font-weight:600; }
+</style>
+}
+
+<div class="pb-card">
+  <div class="pb-card-header">
+    <h4 class="pb-card-title"><i class="bi bi-shield-lock me-2" style="color:var(--pb-primary)"></i>Role Management</h4>
+    <button class="btn-pb-primary" onclick="openRoleModal()"><i class="bi bi-plus me-1"></i>New Role</button>
+  </div>
+  <table class="pb-table">
+    <thead><tr><th>#</th><th>Role Name</th><th>Description</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead>
+    <tbody>
+      @foreach (var r in Model)
+      {
+        <tr>
+          <td>@r.RoleId</td>
+          <td><span class="role-chip"><i class="bi bi-shield-check"></i>@r.RoleName</span></td>
+          <td>@r.Description</td>
+          <td><span class="@(r.IsActive ? "badge-active" : "badge-inactive")">@(r.IsActive ? "Active" : "Inactive")</span></td>
+          <td style="color:var(--pb-muted);font-size:.8rem">@r.CreatedAt.ToString("dd MMM yyyy")</td>
+          <td>
+            <div class="d-flex gap-1">
+              <button class="btn-sm-icon success" onclick="editRole(@r.RoleId,'@r.RoleName','@r.Description')" title="Edit"><i class="bi bi-pencil"></i></button>
+              <button class="btn-sm-icon danger"  onclick="deleteRole(@r.RoleId)" title="Delete"><i class="bi bi-trash"></i></button>
+            </div>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+<!-- Role Modal -->
+<div class="modal fade pb-modal" id="roleModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title" id="roleModalTitle">Add Role</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <input type="hidden" id="rRoleId">
+        <div class="mb-3"><label class="pb-label">Role Name *</label><input type="text" class="pb-form-control" id="rRoleName" placeholder="e.g. Editor"></div>
+        <div class="mb-3"><label class="pb-label">Description</label><textarea class="pb-form-control" id="rDesc" rows="3" placeholder="Describe the role..."></textarea></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-pb-outline" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn-pb-primary" onclick="saveRole()"><i class="bi bi-save me-1"></i>Save Role</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+@section Scripts {
+<script>
+  function openRoleModal(id, name, desc) {
+    document.getElementById('rRoleId').value = id || 0;
+    document.getElementById('rRoleName').value = name || '';
+    document.getElementById('rDesc').value = desc || '';
+    document.getElementById('roleModalTitle').textContent = id ? 'Edit Role' : 'Add Role';
+    new bootstrap.Modal(document.getElementById('roleModal')).show();
+  }
+  function editRole(id, name, desc) { openRoleModal(id, name, desc); }
+  function saveRole() {
+    const data = { roleId: parseInt($('#rRoleId').val())||0, roleName: $('#rRoleName').val(), description: $('#rDesc').val(), isActive: true };
+    if (!data.roleName) { Swal.fire({icon:'warning',title:'Required',text:'Role name is required.'}); return; }
+    pbAjax('@Url.Action("SaveRole","Master")', data, () => { bootstrap.Modal.getInstance(document.getElementById('roleModal')).hide(); setTimeout(()=>location.reload(),1600); });
+  }
+  function deleteRole(id) {
+    confirmDelete('@Url.Action("DeleteRole","Master")', id, () => setTimeout(()=>location.reload(),1600));
+  }
+</script>
+}

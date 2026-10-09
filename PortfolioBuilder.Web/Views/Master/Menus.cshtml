@@ -1,0 +1,110 @@
+@model IEnumerable<PortfolioBuilder.Core.Models.MenuModel>
+@{
+    ViewData["Title"] = "Menu Management";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var parentMenus = Model.Where(m => m.ParentMenuId == null).ToList();
+}
+
+<div class="pb-card">
+  <div class="pb-card-header">
+    <h4 class="pb-card-title"><i class="bi bi-list-ul me-2" style="color:var(--pb-primary)"></i>Menu Management</h4>
+    <button class="btn-pb-primary" onclick="openMenuModal()"><i class="bi bi-plus me-1"></i>New Menu</button>
+  </div>
+  <table class="pb-table">
+    <thead><tr><th>#</th><th>Menu Name</th><th>URL</th><th>Icon</th><th>Parent</th><th>Order</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>
+      @foreach (var m in Model)
+      {
+        <tr>
+          <td>@m.MenuId</td>
+          <td>
+            <div style="display:flex;align-items:center;gap:.5rem">
+              @if (m.ParentMenuId != null) { <span style="color:var(--pb-muted);font-size:.75rem">↳</span> }
+              <i class="@m.Icon" style="color:var(--pb-primary)"></i>
+              <span style="font-size:.875rem;font-weight:@(m.ParentMenuId == null ? "700" : "400")">@m.MenuName</span>
+            </div>
+          </td>
+          <td style="color:var(--pb-muted);font-size:.8rem;font-family:monospace">@m.MenuUrl</td>
+          <td style="font-size:.8rem;color:var(--pb-muted)">@m.Icon</td>
+          <td style="font-size:.8rem">@(m.ParentMenuId?.ToString() ?? "Root")</td>
+          <td style="font-size:.8rem">@m.SortOrder</td>
+          <td><span class="@(m.IsActive ? "badge-active" : "badge-inactive")">@(m.IsActive ? "Active" : "Inactive")</span></td>
+          <td>
+            <div class="d-flex gap-1">
+              <button class="btn-sm-icon success" onclick="editMenu(@m.MenuId,'@m.MenuName','@m.MenuUrl','@m.Icon',@(m.ParentMenuId?.ToString() ?? "null"),@m.SortOrder)" title="Edit"><i class="bi bi-pencil"></i></button>
+              <button class="btn-sm-icon danger"  onclick="deleteMenu(@m.MenuId)" title="Delete"><i class="bi bi-trash"></i></button>
+            </div>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+<!-- Menu Modal -->
+<div class="modal fade pb-modal" id="menuModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title" id="menuModalTitle">Add Menu</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <input type="hidden" id="mMenuId">
+        <div class="mb-3"><label class="pb-label">Menu Name *</label><input type="text" class="pb-form-control" id="mMenuName"></div>
+        <div class="mb-3"><label class="pb-label">URL</label><input type="text" class="pb-form-control" id="mMenuUrl" placeholder="/Controller/Action"></div>
+        <div class="mb-3">
+          <label class="pb-label">Bootstrap Icon Class</label>
+          <input type="text" class="pb-form-control" id="mIcon" placeholder="bi bi-house" oninput="document.getElementById('iconPreview').className=this.value">
+          <small style="color:var(--pb-muted);font-size:.75rem">Preview: <i id="iconPreview" class="bi bi-house"></i></small>
+        </div>
+        <div class="mb-3">
+          <label class="pb-label">Parent Menu</label>
+          <select class="pb-form-control" id="mParentId">
+            <option value="">None (Root Menu)</option>
+            @foreach (var pm in parentMenus)
+            { <option value="@pm.MenuId">@pm.MenuName</option> }
+          </select>
+        </div>
+        <div class="mb-3"><label class="pb-label">Sort Order</label><input type="number" class="pb-form-control" id="mSortOrder" value="0"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-pb-outline" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn-pb-primary" onclick="saveMenu()"><i class="bi bi-save me-1"></i>Save Menu</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+@section Scripts {
+<script>
+  function openMenuModal() {
+    $('#mMenuId,#mMenuName,#mMenuUrl,#mIcon').val('');
+    $('#mParentId').val(''); $('#mSortOrder').val(0);
+    $('#menuModalTitle').text('Add Menu');
+    new bootstrap.Modal(document.getElementById('menuModal')).show();
+  }
+
+  function editMenu(id, name, url, icon, parent, order) {
+    $('#mMenuId').val(id); $('#mMenuName').val(name); $('#mMenuUrl').val(url);
+    $('#mIcon').val(icon); document.getElementById('iconPreview').className = icon;
+    $('#mParentId').val(parent === 'null' ? '' : parent);
+    $('#mSortOrder').val(order);
+    $('#menuModalTitle').text('Edit Menu');
+    new bootstrap.Modal(document.getElementById('menuModal')).show();
+  }
+
+  function saveMenu() {
+    const data = {
+      menuId: parseInt($('#mMenuId').val()) || 0,
+      menuName: $('#mMenuName').val(), menuUrl: $('#mMenuUrl').val(),
+      icon: $('#mIcon').val(), sortOrder: parseInt($('#mSortOrder').val()) || 0,
+      parentMenuId: $('#mParentId').val() ? parseInt($('#mParentId').val()) : null,
+      isActive: true
+    };
+    if (!data.menuName) { Swal.fire({icon:'warning',title:'Required',text:'Menu name is required.'}); return; }
+    pbAjax('@Url.Action("SaveMenu","Master")', data, () => { bootstrap.Modal.getInstance(document.getElementById('menuModal')).hide(); setTimeout(()=>location.reload(),1600); });
+  }
+
+  function deleteMenu(id) {
+    confirmDelete('@Url.Action("DeleteMenu","Master")', id, () => setTimeout(()=>location.reload(),1600));
+  }
+</script>
+}

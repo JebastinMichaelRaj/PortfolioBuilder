@@ -1,0 +1,108 @@
+@{
+    ViewData["Title"] = "Permission Management";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<div class="pb-card">
+  <div class="pb-card-header">
+    <h4 class="pb-card-title"><i class="bi bi-key me-2" style="color:var(--pb-primary)"></i>Permission Management</h4>
+    <div class="d-flex gap-2 align-items-center">
+      <select class="pb-form-control" id="roleSelect" style="width:200px" onchange="loadPermissions(this.value)">
+        <option value="">— Select Role —</option>
+        @foreach (var r in (IEnumerable<PortfolioBuilder.Core.Models.RoleModel>)ViewBag.Roles)
+        { <option value="@r.RoleId">@r.RoleName</option> }
+      </select>
+      <button class="btn-pb-primary" onclick="savePermissions()" id="savePermBtn" disabled>
+        <i class="bi bi-save me-1"></i>Save Permissions
+      </button>
+    </div>
+  </div>
+
+  <div id="permGrid" style="display:none">
+    <div style="overflow-x:auto">
+      <table class="pb-table" id="permTable">
+        <thead>
+          <tr>
+            <th style="width:40%">Menu / Page</th>
+            <th class="text-center">
+              <label class="d-flex align-items-center justify-content-center gap-1" style="cursor:pointer">
+                <input type="checkbox" id="selectAllView" onchange="toggleAll('view',this.checked)"> View
+              </label>
+            </th>
+            <th class="text-center">
+              <label class="d-flex align-items-center justify-content-center gap-1" style="cursor:pointer">
+                <input type="checkbox" id="selectAllCreate" onchange="toggleAll('create',this.checked)"> Create
+              </label>
+            </th>
+            <th class="text-center">
+              <label class="d-flex align-items-center justify-content-center gap-1" style="cursor:pointer">
+                <input type="checkbox" id="selectAllEdit" onchange="toggleAll('edit',this.checked)"> Edit
+              </label>
+            </th>
+            <th class="text-center">
+              <label class="d-flex align-items-center justify-content-center gap-1" style="cursor:pointer">
+                <input type="checkbox" id="selectAllDelete" onchange="toggleAll('delete',this.checked)"> Delete
+              </label>
+            </th>
+          </tr>
+        </thead>
+        <tbody id="permBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="permEmpty" style="text-align:center;padding:3rem;color:var(--pb-muted)">
+    <i class="bi bi-key" style="font-size:2.5rem;display:block;margin-bottom:.75rem;opacity:.4"></i>
+    Select a role to manage its permissions.
+  </div>
+</div>
+
+@section Scripts {
+<script>
+  let currentRoleId = 0;
+
+  function loadPermissions(roleId) {
+    if (!roleId) { document.getElementById('permGrid').style.display='none'; document.getElementById('permEmpty').style.display='block'; document.getElementById('savePermBtn').disabled=true; return; }
+    currentRoleId = roleId;
+    $.get('@Url.Action("GetPermissions","Master")', {roleId}, data => {
+      const tbody = document.getElementById('permBody');
+      tbody.innerHTML = '';
+      data.forEach(p => {
+        tbody.innerHTML += `
+          <tr>
+            <td>
+              <span style="font-size:.875rem;font-weight:500">${p.menuName}</span>
+            </td>
+            <td class="text-center"><input type="checkbox" class="perm-check view-check" data-menu="${p.menuId}" ${p.canView?'checked':''}></td>
+            <td class="text-center"><input type="checkbox" class="perm-check create-check" data-menu="${p.menuId}" ${p.canCreate?'checked':''}></td>
+            <td class="text-center"><input type="checkbox" class="perm-check edit-check" data-menu="${p.menuId}" ${p.canEdit?'checked':''}></td>
+            <td class="text-center"><input type="checkbox" class="perm-check delete-check" data-menu="${p.menuId}" ${p.canDelete?'checked':''}></td>
+          </tr>`;
+      });
+      document.getElementById('permGrid').style.display='block';
+      document.getElementById('permEmpty').style.display='none';
+      document.getElementById('savePermBtn').disabled=false;
+    });
+  }
+
+  function toggleAll(type, checked) {
+    document.querySelectorAll(`.${type}-check`).forEach(cb => cb.checked = checked);
+  }
+
+  function savePermissions() {
+    const perms = [];
+    document.querySelectorAll('#permBody tr').forEach(row => {
+      const menuId = row.querySelector('.view-check').dataset.menu;
+      perms.push({
+        roleId:    parseInt(currentRoleId),
+        menuId:    parseInt(menuId),
+        canView:   row.querySelector('.view-check').checked,
+        canCreate: row.querySelector('.create-check').checked,
+        canEdit:   row.querySelector('.edit-check').checked,
+        canDelete: row.querySelector('.delete-check').checked
+      });
+    });
+    pbAjax('@Url.Action("SavePermissions","Master")', { roleId: parseInt(currentRoleId), permissions: perms });
+  }
+</script>
+}

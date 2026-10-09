@@ -1,0 +1,115 @@
+@model PortfolioBuilder.Core.Models.PortfolioModel
+@{
+    Layout    = null;
+    var theme = Model?.ThemeColor ?? "#7c3aed";
+    var font  = Model?.FontFamily ?? "Poppins";
+    var pid   = Model?.PortfolioId ?? 0;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>Preview — @(Model?.FullName ?? "Portfolio")</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=@(font.Replace(" ","+"))&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/css/portfolio-public.css">
+  <style>
+    :root { --primary:@theme; --font:'@font',sans-serif; --bg:#0d0d0d; --bg2:#111; --surface:#1a1a1a; --text:#e8e8e8; --muted:#888; --border:rgba(255,255,255,.07); }
+
+    /* ── Preview toolbar ── */
+    .preview-bar {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 9999;
+      background: rgba(124,58,237,.97); backdrop-filter: blur(12px);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: .55rem 1.5rem; gap: 1rem;
+    }
+    .preview-bar-left  { display: flex; align-items: center; gap: .6rem; color: #fff; font-size: .82rem; font-weight: 600; font-family: 'Plus Jakarta Sans',sans-serif; }
+    .preview-bar-right { display: flex; align-items: center; gap: .5rem; }
+    .pb-action {
+      background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.25);
+      color: #fff; padding: .3rem .85rem; border-radius: 6px; font-size: .76rem;
+      font-weight: 600; cursor: pointer; text-decoration: none; font-family: inherit;
+      display: inline-flex; align-items: center; gap: .35rem; transition: background .2s;
+    }
+    .pb-action:hover      { background: rgba(255,255,255,.28); color: #fff; }
+    .pb-action.close-btn  { background: rgba(255,255,255,.08); }
+    .preview-mode-badge   { background: rgba(255,255,255,.2); padding: .2rem .6rem; border-radius: 99px; font-size: .68rem; font-weight: 700; letter-spacing: .5px; }
+
+    /* Push content below toolbar */
+    body { padding-top: 38px !important; }
+    .pf-nav { top: 38px !important; }
+  </style>
+</head>
+<body>
+
+<!-- ── Preview Toolbar ── -->
+<div class="preview-bar">
+  <div class="preview-bar-left">
+    <i class="bi bi-eye-fill"></i>
+    Preview Mode
+    <span class="preview-mode-badge">DRAFT</span>
+    @if (!string.IsNullOrEmpty(Model?.FullName))
+    { <span style="opacity:.7">— @Model.FullName</span> }
+  </div>
+  <div class="preview-bar-right">
+    <a href="@Url.Action("Builder","Portfolio")" class="pb-action">
+      <i class="bi bi-pencil-square"></i>Edit
+    </a>
+    @if (pid > 0)
+    {
+      <button class="pb-action" onclick="publishPortfolio()">
+        <i class="bi bi-globe"></i>
+        @(Model?.IsPublished == true ? "Unpublish" : "Publish")
+      </button>
+      <button class="pb-action" onclick="dlPortfolio(@pid)">
+        <i class="bi bi-download"></i>Download ZIP
+      </button>
+    }
+    <button class="pb-action" onclick="window.print()">
+      <i class="bi bi-printer"></i>Print
+    </button>
+    <a href="@Url.Action("Builder","Portfolio")" class="pb-action close-btn" title="Close preview">
+      <i class="bi bi-x-lg"></i>Close
+    </a>
+  </div>
+</div>
+
+@* ── The actual portfolio body (shared partial) ── *@
+@await Html.PartialAsync("_PortfolioBody", Model)
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="/js/portfolio.js"></script>
+<script>
+  function dlPortfolio(id) {
+    if (!id) { Swal.fire({icon:'warning',title:'No portfolio ID',confirmButtonColor:'#7c3aed'}); return; }
+    window.location.href = '/Portfolio/Download?portfolioId=' + id;
+  }
+
+  function publishPortfolio() {
+    const isPublished = @(Model?.IsPublished == true ? "true" : "false");
+    const action      = isPublished ? 'Unpublish' : 'Publish';
+    Swal.fire({
+      title: `${action} this portfolio?`,
+      icon: 'question', showCancelButton: true,
+      confirmButtonColor: '#7c3aed', cancelButtonColor: '#6b7280',
+      confirmButtonText: action
+    }).then(r => {
+      if (!r.isConfirmed) return;
+      $.post('/Portfolio/Publish', { portfolioId: @pid, publish: !isPublished }, res => {
+        if (res.success) {
+          Swal.fire({ icon: 'success', title: res.message, timer: 1800, showConfirmButton: false })
+            .then(() => location.reload());
+        } else {
+          Swal.fire({ icon: 'error', title: 'Error', text: res.message });
+        }
+      });
+    });
+  }
+</script>
+
+</body>
+</html>

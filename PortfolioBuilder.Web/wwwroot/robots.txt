@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /portfolio/
+Disallow: /Master/
+Disallow: /Account/
+Disallow: /Portfolio/Builder
+Disallow: /Portfolio/Download
+Disallow: /uploads/
+
+Sitemap: /sitemap.xml

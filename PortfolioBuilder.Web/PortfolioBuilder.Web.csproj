@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>PortfolioBuilder.Web</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="5.2.1" />
+    <PackageReference Include="Dapper"                   Version="2.1.35" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\PortfolioBuilder.Core\PortfolioBuilder.Core.csproj" />
+    <ProjectReference Include="..\PortfolioBuilder.Infrastructure\PortfolioBuilder.Infrastructure.csproj" />
+    <ProjectReference Include="..\PortfolioBuilder.Services\PortfolioBuilder.Services.csproj" />
+    <ProjectReference Include="..\PortfolioBuilder.Security\PortfolioBuilder.Security.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,13 @@
+@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    ViewData["Title"] = "Error";
+}
+
+<div style="min-height:60vh;display:flex;align-items:center;justify-content:center;text-align:center">
+  <div>
+    <div style="font-size:5rem;margin-bottom:1rem">⚠️</div>
+    <h2 style="font-size:1.5rem;margin-bottom:.5rem">Something went wrong</h2>
+    <p style="color:var(--pb-muted);margin-bottom:1.5rem">An unexpected error occurred. Please try again.</p>
+    <a href="@Url.Action("Dashboard","Home")" class="btn-pb-primary"><i class="bi bi-house me-1"></i>Back to Dashboard</a>
+  </div>
+</div>

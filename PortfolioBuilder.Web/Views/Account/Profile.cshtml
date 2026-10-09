@@ -1,0 +1,54 @@
+@{
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    ViewData["Title"] = "My Profile";
+    var username  = Context.Session.GetString("Username") ?? "";
+    var email     = Context.Session.GetString("Email")    ?? "";
+    var roleName  = Context.Session.GetString("RoleName") ?? "";
+}
+
+<div class="row g-4">
+  <div class="col-md-4">
+    <div class="pb-card" style="text-align:center">
+      <div style="width:80px;height:80px;border-radius:50%;background:linear-gradient(135deg,var(--pb-primary),var(--pb-accent));display:flex;align-items:center;justify-content:center;font-size:2rem;font-weight:800;color:#fff;margin:0 auto 1rem">
+        @username[0].ToString().ToUpper()
+      </div>
+      <h5 style="font-size:1.05rem;font-weight:700;margin-bottom:.25rem">@username</h5>
+      <span style="background:rgba(6,182,212,.12);color:#06b6d4;padding:.2rem .7rem;border-radius:99px;font-size:.75rem;font-weight:600">@roleName</span>
+      <p style="color:var(--pb-muted);font-size:.83rem;margin-top:.65rem">@email</p>
+    </div>
+  </div>
+
+  <div class="col-md-8">
+    <div class="pb-card mb-3">
+      <div class="pb-card-header"><h5 class="pb-card-title"><i class="bi bi-lock me-2" style="color:var(--pb-primary)"></i>Change Password</h5></div>
+      <div class="row g-3">
+        <div class="col-12"><label class="pb-label">Current Password</label><input type="password" class="pb-form-control" id="curPw" placeholder="Enter current password"></div>
+        <div class="col-md-6"><label class="pb-label">New Password</label><input type="password" class="pb-form-control" id="newPw" placeholder="Min 8 characters"></div>
+        <div class="col-md-6"><label class="pb-label">Confirm New Password</label><input type="password" class="pb-form-control" id="conPw" placeholder="Repeat new password"></div>
+        <div class="col-12"><button class="btn-pb-primary" onclick="changePw()"><i class="bi bi-shield-lock me-1"></i>Update Password</button></div>
+      </div>
+    </div>
+
+    <div class="pb-card">
+      <div class="pb-card-header"><h5 class="pb-card-title"><i class="bi bi-info-circle me-2" style="color:var(--pb-primary)"></i>Account Info</h5></div>
+      <table class="pb-table">
+        <tr><td style="color:var(--pb-muted);font-size:.82rem;width:35%">Username</td><td style="font-weight:600">@username</td></tr>
+        <tr><td style="color:var(--pb-muted);font-size:.82rem">Email</td><td>@email</td></tr>
+        <tr><td style="color:var(--pb-muted);font-size:.82rem">Role</td><td><span style="background:rgba(124,58,237,.12);color:#a78bfa;padding:.2rem .6rem;border-radius:99px;font-size:.75rem;font-weight:600">@roleName</span></td></tr>
+        <tr><td style="color:var(--pb-muted);font-size:.82rem">Session</td><td><span class="badge-active">Active</span></td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+
+@section Scripts {
+<script>
+function changePw(){
+  const cur=$('#curPw').val(), nw=$('#newPw').val(), co=$('#conPw').val();
+  if(!cur||!nw||!co){Swal.fire({icon:'warning',title:'All fields required',confirmButtonColor:'#7c3aed'});return;}
+  if(nw!==co){Swal.fire({icon:'error',title:"Passwords don't match",confirmButtonColor:'#7c3aed'});return;}
+  if(nw.length<8){Swal.fire({icon:'warning',title:'Min 8 characters',confirmButtonColor:'#7c3aed'});return;}
+  pbAjax('@Url.Action("ChangePassword","Account")',{currentPassword:cur,newPassword:nw,confirmPassword:co},()=>{$('#curPw,#newPw,#conPw').val('');});
+}
+</script>
+}
